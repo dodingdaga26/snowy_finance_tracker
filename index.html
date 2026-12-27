@@ -1334,12 +1334,12 @@ var o=[];var l=Array.isArray(e);for(f=n.s.c;f<=n.e.c;++f)s[f]=ya(f);for(var c=n.
         async function getExcel() {
           try {
             // Kusang kinukuha ang template sa Apps Script at itinatabi para sa offline.
-            let bytes = await idb("readonly", (st) => st.get("packed"));
+            let bytes = await idb("readonly", (st) => st.get("packed2"));
             if (!bytes) {
               if (!cfg()?.device) return alert("Log in first: tap Set up sync. The template is downloaded once, then works offline.");
               say("Getting your template...");
               bytes = await unpack((await call({ action: "template" })).template);
-              await idb("readwrite", (st) => st.put(bytes, "packed"));
+              await idb("readwrite", (st) => st.put(bytes, "packed2"));
             }
             say("Preparing Excel, please wait...");
             xbase = bytes;
