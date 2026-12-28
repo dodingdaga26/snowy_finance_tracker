@@ -877,7 +877,7 @@ var o=[];var l=Array.isArray(e);for(f=n.s.c;f<=n.e.c;++f)s[f]=ya(f);for(var c=n.
             "GoTyme",
             "GCash",
           ];
-        let state = { salary: [], expenses: [], flows: [], trips: [], medicine: [], debts: [], due: [], goals: [], trash: [] }, page = "Dashboard",
+        let state = { salary: [], expenses: [], flows: [], trips: [], medicine: [], debts: [], due: [], goals: [], trash: [], cards: [], banks: [] }, page = "Dashboard",
           editing = null,
           formType = "",
           yr = Math.max(2027, new Date().getFullYear()), mo = new Date().getFullYear() < 2027 ? 1 : new Date().getMonth() + 1;
@@ -907,12 +907,12 @@ var o=[];var l=Array.isArray(e);for(f=n.s.c;f<=n.e.c;++f)s[f]=ya(f);for(var c=n.
           "Expenses",
           "Budget",
           "Cash Flow",
-          "Bank Accounts", "Debts", "Savings",
+          "Bank Accounts", "Cards & Banks", "Debts", "Savings",
           "Reports",
           "Travel",
           "Medicine", "Goals", "Search", "Settings",
         ];
-        const icons = ["◫", "✦", "∞", "◈", "▤", "◉", "⇄", "▣", "₱", "◇", "▥", "✈", "✚", "◎", "⌕", "⚙"];
+        const icons = ["◫", "✦", "∞", "◈", "▤", "◉", "⇄", "▣", "▭", "₱", "◇", "▥", "✈", "✚", "◎", "⌕", "⚙"];
         // Fixed na savings kada buwan; 50% Needs; ang matitira ay Wants.
         const SAVE = 5000;
         function split(income) {
@@ -1051,7 +1051,7 @@ var o=[];var l=Array.isArray(e);for(f=n.s.c;f<=n.e.c;++f)s[f]=ya(f);for(var c=n.
         }
         function dashboard() {
           let t = totals();
-          return `${reminders()}${filters()}${insights()}<div class="grid section">${card("Monthly Income", t.income, "Salary cutoffs combined")}${card("Total Expenses", t.expense, "Needs + Wants")}${card("Savings Target", t.savings, "Fixed ₱5,000, not yet saved money")}${card("Money Remaining", t.remaining, "Income minus expenses")}</div><div class="rows section"><section class="card"><h2 class="title">Budget overview · ₱5,000 savings first</h2>${bars()}</section><section class="card"><h2 class="title">Yearly income & expenses</h2>${miniChart()}</section></div><section class="card section"><h2 class="title">Recent activity</h2>${recent()}</section>${debtpanel()}`;
+          return `${reminders()}${filters()}${insights()}<div class="grid section">${card("Monthly Income", t.income, "Salary cutoffs combined")}${card("Total Expenses", t.expense, "Needs + Wants")}${card("Savings Target", t.savings, "Fixed ₱5,000, not yet saved money")}${card("Money Remaining", t.remaining, "Income minus expenses")}</div><div class="rows section"><section class="card"><h2 class="title">Budget overview · ₱5,000 savings first</h2>${bars()}</section><section class="card"><h2 class="title">Yearly income & expenses</h2>${miniChart()}</section></div><section class="card section"><h2 class="title">Recent activity</h2>${recent()}</section>${state.cards.length ? cardpanel() : ""}${state.cards.length ? cardpanel() : ""}${debtpanel()}`;
         }
         let xbase = null,
           xout = null,
@@ -1422,7 +1422,7 @@ var o=[];var l=Array.isArray(e);for(f=n.s.c;f<=n.e.c;++f)s[f]=ya(f);for(var c=n.
         }
         function apply(r) {
           rev = r.rev;
-          if (r.data) state = { debts: [], due: [], goals: [], trash: [], ...JSON.parse(r.data), trash: [] };
+          if (r.data) state = { debts: [], due: [], goals: [], trash: [], cards: [], banks: [], ...JSON.parse(r.data), trash: [] };
           render();
         }
         function pull() {
@@ -1460,7 +1460,7 @@ var o=[];var l=Array.isArray(e);for(f=n.s.c;f<=n.e.c;++f)s[f]=ya(f);for(var c=n.
           for (let r = 1; sheet["A" + r]; r++) text += sheet["A" + r].v;
           const data = JSON.parse(text);
           if (!confirm("Restore this backup exactly? It will REPLACE the current records in the app.")) return;
-          state = { salary: [], expenses: [], flows: [], trips: [], medicine: [], debts: [], due: [], goals: [], ...data, trash: [] };
+          state = { salary: [], expenses: [], flows: [], trips: [], medicine: [], debts: [], due: [], goals: [], ...data, trash: [], cards: [], banks: [] };
           if (save()) { render(); alert("Backup restored."); }
         }
         function repairImport() {
@@ -1807,7 +1807,7 @@ function actionButtons(type, id) {
               })),
           );
         }
-        const q = {}, hints = { goals: "Search: goal name or date", debts: "Search: name, note, date, amount, paid or unpaid",
+        const q = {}, hints = { cards: "Search card", banks: "Search bank", goals: "Search: goal name or date", debts: "Search: name, note, date, amount, paid or unpaid",
             salary: "Search: year, month or amount",
             expenses: "Search: description, category, date or amount",
             flows: "Search: description, account, date or amount",
@@ -1920,6 +1920,13 @@ function actionButtons(type, id) {
               ["Price / piece", (x) => money(x.price)],
             ],
           };
+          configs.cards = [
+            ["Card", (x) => esc(x.name)],
+            ["Limit", (x) => money(x.limit)],
+            ["Used", (x) => money(Math.max(0, -bankbalance(x.name)))],
+            ["Available", (x) => money(num(x.limit) + bankbalance(x.name))],
+          ];
+          configs.banks = [["Bank", (x) => esc(x.name)], ["Balance", (x) => money(bankbalance(x.name))]];
           configs.goals = [
             ["Goal", (x) => esc(x.name)],
             ["Target", (x) => money(x.target)],
@@ -1992,7 +1999,15 @@ function actionButtons(type, id) {
         function settings() {
           return `<div class="card"><h2 class="title">Your data and backups</h2><p class="muted">Saved on this device first, then synced to your Google Drive once sync is set up. Export a JSON backup regularly.</p><div class="tools"><button class="btn" id="export">↓ Export JSON backup</button><label class="btn secondary" for="import" style="cursor:pointer">↑ Import JSON backup</label><input id="import" type="file" accept="application/json,.json" class="hide"><button class="btn danger" id="reset">Clear all data</button></div></div><div class="card section"><h2 class="title">Import Excel</h2><p class="muted">Choose your template to add its records.</p><input type="file" id="xlimport" accept=".xlsx"><p class="muted">Wrong bank balances after an old import?</p><button class="btn secondary" id="repair">Fix imported records</button></div><div class="card section"><h2 class="title">Excel backup</h2><p class="muted">Downloads your template filled with your latest records.</p><div class="tools"><button class="btn" id="xlpick">Download Excel</button><button class="btn secondary" id="restorebak">Restore automatic backup</button><button class="btn" id="syncsetup">Set up sync</button><button class="btn secondary" id="locknow">Lock now</button><button class="btn danger" id="revoke">Log out all devices</button></div></div><div class="card section"><h2 class="title">Included features</h2><p class="muted">Responsive interface · PHP currency · Salary cutoffs · ₱5,000 savings-first budget · Expense categories · Bank balances · Cash Flow transfers · Travel · Medicine · Excel import and backup · Works offline</p></div>`;
         }
-        function render() {
+        const baseAccounts = accounts.length;
+        function lists() {
+          accounts.length = baseAccounts;
+          state.banks.forEach((b) => accounts.includes(b.name) || accounts.push(b.name));
+          for (const k in cards) delete cards[k];
+          state.cards.forEach((c) => { cards[c.name] = num(c.limit); cycles[c.name] = [num(c.day) || 1, num(c.grace) || 20]; });
+        }
+        const cardspage = () => `${generic("cards", "Credit Card", "Limit, nagamit at natitira. Pindutin ang Edit para baguhin ang limit.")}<div class="section"></div>${generic("banks", "Bank", "Magdagdag ng ibang bank o e-wallet.")}`;
+        function render() { lists();
           nav();
           $("#pagetitle").textContent = page;
           $("#subtitle").textContent =
@@ -2000,7 +2015,7 @@ function actionButtons(type, id) {
               ? "A clearer view of your financial life."
               : "Manage and review your personal finance records.";
           let out = {
-            Dashboard: dashboard, "AI Assistant": aipage, Goals: () => generic("goals", "Goal", "Savings goals"), Search: searchpage,  "Lifetime Budget": lifetime, Debts: () => generic("debts", "Debt", "Money you borrowed"),
+            Dashboard: dashboard, "Cards & Banks": cardspage, "AI Assistant": aipage, Goals: () => generic("goals", "Goal", "Savings goals"), Search: searchpage,  "Lifetime Budget": lifetime, Debts: () => generic("debts", "Debt", "Money you borrowed"),
             Salary: () => generic("salary", "Salary", "Monthly salary"),
             Expenses: () => generic("expenses", "Expense", "Daily expenses"),
             Budget: budget,
@@ -2063,7 +2078,7 @@ function actionButtons(type, id) {
                 if (
                   obj.format !== "FinanceTrackerPro" ||
                   !obj.data ||
-                  !Object.keys(state).every((k) => k === "debts" || k === "due" || k === "goals" || k === "trash" || Array.isArray(obj.data[k]))
+                  !Object.keys(state).every((k) => k === "debts" || k === "due" || k === "goals" || k === "trash" || k === "cards" || k === "banks" || Array.isArray(obj.data[k]))
                 )
                   throw Error("Incorrect backup format");
                 if (confirm("Replace all current data with this backup?")) {
@@ -2114,8 +2129,9 @@ function actionButtons(type, id) {
             ["amount", "Amount (₱)", "number"],
             ["into", "Money received in (optional)", "cash"],
           ],
-          goals: [
-            ["name", "Goal name", "text"],
+          cards: [["name", "Card name", "text"], ["limit", "Credit limit (₱)", "number"], ["day", "Statement day of month (1-28)", "number"], ["grace", "Days from statement to due date", "number"]],
+          banks: [["name", "Bank or e-wallet name", "text"]],
+          goals: [ ["name", "Goal name", "text"],
             ["target", "Target amount (₱)", "number"],
             ["saved", "Saved so far (₱)", "number"],
             ["by", "Target date (optional)", "date"],
@@ -2162,7 +2178,7 @@ function actionButtons(type, id) {
             input = `<input class="wide" name="${k}" type="${type}" value="${esc(val)}" ${type === "number" ? 'step="any"' : ""} ${["name", "date", "amount", "year", "month", "first", "second", "price", "budget"].includes(k) ? "required" : ""}>`;
           return `<label class="field">${label}${input}</label>`;
         }
-        function openForm(t, id, preset) {
+        function openForm(t, id, preset) { lists();
           formType = t;
           editing = id || null;
           let x = id ? state[t].find((v) => v.id === id) : null;
@@ -2182,7 +2198,7 @@ function actionButtons(type, id) {
             {
               salary: "salary",
               expenses: "expense",
-              flows: "cash flow", debts: "debt", goals: "goal",
+              flows: "cash flow", debts: "debt", goals: "goal", cards: "credit card", banks: "bank",
               trips: "trip",
               medicine: "medicine",
             }[t];
@@ -2258,6 +2274,12 @@ function actionButtons(type, id) {
             return;
           }
           if (formType === "trips" && r.back && r.back < r.date) return alert("Return date cannot be before the departure date.");
+          if (formType === "cards" || formType === "banks") {
+            r.name = r.name.trim();
+            const old = editing && state[formType].find((x) => x.id === editing);
+            if (old && old.name !== r.name) return alert("The name cannot be changed because records use it.");
+            if (!old && [...accounts, ...Object.keys(cards)].some((a) => a.toLowerCase() === r.name.toLowerCase())) return alert("That name already exists.");
+          }
           if (formType === "flows" && r.debt) {
             const d = state.debts.find((v) => v.id === r.debt);
             if (!r.from || r.to) return alert("For a debt payment, choose From account and leave To empty.");
