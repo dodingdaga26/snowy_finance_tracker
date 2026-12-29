@@ -517,7 +517,7 @@ button:focus-visible,input:focus-visible,select:focus-visible{outline-color:#e85
 .dark{--card:#3a1f35;--ink:#ffeaf5;--muted:#dcaecb;--line:#5d3455;--accent:#ff7ab8;background:#241221;color:var(--ink)}
 .dark .btn.secondary{background:var(--card)}.dark .notice{background:#4a2342;color:#ffd6ea;border-color:#70385f}.dark .track{background:#5d3455}
 </style>
-  <link rel="manifest" href="manifest.webmanifest"><meta name="theme-color" content="#7a2e5c"><link rel="apple-touch-icon" href="icon-192.png"></head>
+  <link rel="manifest" href="manifest.webmanifest"><meta name="theme-color" content="#7a2e5c"><link rel="apple-touch-icon" href="icon-192.png"><style>#burger{position:fixed;top:8px;left:8px;z-index:20;border:0;border-radius:10px;padding:6px 12px;font-size:20px;background:var(--nav);color:#fff}.main{padding-top:56px}@media(min-width:701px){body.menu .side{display:none}}@media(max-width:700px){body.menu .side{display:block;position:fixed;top:0;bottom:0;left:0;z-index:15;overflow:auto;padding-top:56px}}</style></head>
   <body>
 <script>
 // Vault: ang records sa device ay naka-AES-GCM; ang passphrase ay hindi sine-save.
@@ -539,15 +539,15 @@ async function rewrap(pass) {
   await persist();
 }
 async function escrow() {
-  const old = JSON.parse(localStorage.getItem("elnRecover") || "null");
+  const old = JSON.parse(localStorage.getItem("e1aRecover") || "null");
   const id = old?.id || crypto.randomUUID();
   await call({ action: "escrow", id, vaultKey: b64(new Uint8Array(await crypto.subtle.exportKey("raw", vkey))) });
-  localStorage.setItem("elnRecover", JSON.stringify({ url: cfg().url, id }));
+  localStorage.setItem("e1aRecover", JSON.stringify({ url: cfg().url, id }));
 }
 async function forgot(saved) {
-  const r = JSON.parse(localStorage.getItem("elnRecover") || "null");
+  const r = JSON.parse(localStorage.getItem("e1aRecover") || "null");
   if (!r || saved.v !== 2) {
-    if (confirm("Sync was never set up here, so the records cannot be recovered. ERASE this device's records and start again?")) { localStorage.removeItem("elnVault"); location.reload(); }
+    if (confirm("Sync was never set up here, so the records cannot be recovered. ERASE this device's records and start again?")) { localStorage.removeItem("e1aVault"); location.reload(); }
     return;
   }
   const post = async (body) => {
@@ -565,7 +565,7 @@ async function forgot(saved) {
     vkey = await importKey(unb64(out.vaultKey));
     vwrap = saved.wrap;
     vmem = JSON.parse(new TextDecoder().decode(await crypto.subtle.decrypt({ name: "AES-GCM", iv: unb64(saved.iv) }, vkey, unb64(saved.data))));
-    vmem.elnSync = JSON.stringify({ ...JSON.parse(vmem.elnSync), device: out.device });
+    vmem.e1aSync = JSON.stringify({ ...JSON.parse(vmem.e1aSync), device: out.device });
     await rewrap(a.pass);
     alert("Password changed. Your records are kept.");
     location.reload();
@@ -576,7 +576,7 @@ async function forgot(saved) {
 const persist = () => (chain = chain.then(async () => {
   const iv = crypto.getRandomValues(new Uint8Array(12));
   const data = await crypto.subtle.encrypt({ name: "AES-GCM", iv }, vkey, new TextEncoder().encode(JSON.stringify(vmem)));
-  localStorage.setItem("elnVault", JSON.stringify({ v: 2, wrap: vwrap, salt: b64(vsalt), iv: b64(iv), data: b64(new Uint8Array(data)) }));
+  localStorage.setItem("e1aVault", JSON.stringify({ v: 2, wrap: vwrap, salt: b64(vsalt), iv: b64(iv), data: b64(new Uint8Array(data)) }));
 }));
 const vault = {
   getItem: (k) => vmem[k] ?? null,
@@ -584,9 +584,9 @@ const vault = {
   removeItem: (k) => { delete vmem[k]; persist(); },
   keys: () => Object.keys(vmem),
 };
-const sensitive = (k) => k === "elnData" || k === "elnSync" || k.startsWith("elnBak_");
+const sensitive = (k) => k === "e1aData" || k === "e1aSync" || k.startsWith("e1aBak_");
 addEventListener("DOMContentLoaded", () => {
-  const saved = JSON.parse(localStorage.getItem("elnVault") || "null");
+  const saved = JSON.parse(localStorage.getItem("e1aVault") || "null");
   const box = document.createElement("div");
   box.id = "lock";
   box.style.cssText = "position:fixed;inset:0;z-index:99;background:#7a2e5c;color:#fff;display:flex;align-items:center;justify-content:center;padding:20px";
@@ -634,18 +634,18 @@ addEventListener("DOMContentLoaded", () => {
 </script>
 
 <script>
-const read = () => JSON.parse(vault.getItem("elnData") || '{"rev":0,"data":null}');
+const read = () => JSON.parse(vault.getItem("e1aData") || '{"rev":0,"data":null}');
 const server = {
   loadData: async (known) => { await unlocked; const c = read(); return c.rev === known ? { rev: c.rev } : c; },
   saveData: (data, base) => {
     const c = read();
     if (c.rev !== base) return { conflict: true, ...c };
-    const key = "elnBak_" + new Date().toLocaleDateString("en-CA");
+    const key = "e1aBak_" + new Date().toLocaleDateString("en-CA");
     if (c.data && !vault.getItem(key)) {
-      vault.keys().filter((k) => k.startsWith("elnBak_")).sort().slice(0, -6).forEach((k) => vault.removeItem(k));
+      vault.keys().filter((k) => k.startsWith("e1aBak_")).sort().slice(0, -6).forEach((k) => vault.removeItem(k));
       vault.setItem(key, c.data);
     }
-    vault.setItem("elnData", JSON.stringify({ rev: base + 1, data }));
+    vault.setItem("e1aData", JSON.stringify({ rev: base + 1, data }));
     if (cfg()) { setCfg({ ...cfg(), dirty: true }); setTimeout(sync, 100); }
     return { rev: base + 1 };
   },
@@ -659,8 +659,8 @@ window.google = { script: { run: runner() } };
 navigator.storage?.persist?.();
 if ("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js");
 </script><script>
-const cfg = () => JSON.parse(vault.getItem("elnSync") || "null");
-const setCfg = (c) => vault.setItem("elnSync", JSON.stringify(c));
+const cfg = () => JSON.parse(vault.getItem("e1aSync") || "null");
+const setCfg = (c) => vault.setItem("e1aSync", JSON.stringify(c));
 const call = async (body) => {
   const c = cfg();
   const r = await (await fetch(c.url, { method: "POST", body: JSON.stringify({ ...body, key: c.key, device: c.device }) })).json();
@@ -672,7 +672,7 @@ const chip = (t) => {
   if (!e) { e = document.createElement("div"); e.id = "syncchip"; e.style.cssText = "position:fixed;right:10px;bottom:74px;z-index:4;background:#7a2e5c;color:#fff;border-radius:20px;padding:5px 12px;font-size:12px"; document.body.append(e); }
   e.textContent = t;
 };
-const keep = (name, data) => data && vault.setItem("elnBak_" + name + "-" + new Date().toISOString().slice(0, 19), data);
+const keep = (name, data) => data && vault.setItem("e1aBak_" + name + "-" + new Date().toISOString().slice(0, 19), data);
 let syncing = false;
 async function sync() {
   const c = cfg();
@@ -687,7 +687,7 @@ async function sync() {
       const useDrive = !dirty || !local.data || !confirm("This device and Google Drive have different records.\nOK = keep THIS device's records.\nCancel = use the records in Drive.");
       if (useDrive) {
         if (dirty) keep("device", local.data);
-        vault.setItem("elnData", JSON.stringify({ rev: local.rev + 1, data: remote.data }));
+        vault.setItem("e1aData", JSON.stringify({ rev: local.rev + 1, data: remote.data }));
         dirty = false;
       } else keep("drive", remote.data);
       rev = remote.rev;
@@ -877,17 +877,12 @@ var o=[];var l=Array.isArray(e);for(f=n.s.c;f<=n.e.c;++f)s[f]=ya(f);for(var c=n.
             "GoTyme",
             "GCash",
           ];
-        let state = { salary: [], expenses: [], flows: [], trips: [], medicine: [], debts: [], due: [], goals: [], trash: [], cards: [], banks: [] }, page = "Dashboard",
+        let state = { salary: [], expenses: [], flows: [], trips: [], medicine: [], debts: [], due: [], goals: [], trash: [], cards: [], banks: [], reminders: [], seed: [] }, page = "Dashboard",
           editing = null,
           formType = "",
           yr = Math.max(2027, new Date().getFullYear()), mo = new Date().getFullYear() < 2027 ? 1 : new Date().getMonth() + 1;
         const $ = (s) => document.querySelector(s),
-          money = (n) =>
-            "₱" +
-            Number(n || 0).toLocaleString("en-PH", {
-              minimumFractionDigits: 2,
-              maximumFractionDigits: 2,
-            }),
+          money = (n) => fmtmoney(n),
           esc = (s) =>
             String(s ?? "").replace(
               /[&<>"']/g,
@@ -910,9 +905,9 @@ var o=[];var l=Array.isArray(e);for(f=n.s.c;f<=n.e.c;++f)s[f]=ya(f);for(var c=n.
           "Bank Accounts", "Cards & Banks", "Debts", "Savings",
           "Reports",
           "Travel",
-          "Medicine", "Goals", "Search", "Settings",
+          "Medicine", "Calendar", "Goals", "Search", "Settings",
         ];
-        const icons = ["◫", "✦", "∞", "◈", "▤", "◉", "⇄", "▣", "▭", "₱", "◇", "▥", "✈", "✚", "◎", "⌕", "⚙"];
+        const icons = ["◫", "✦", "∞", "◈", "▤", "◉", "⇄", "▣", "▭", "₱", "◇", "▥", "✈", "✚", "▦", "◎", "⌕", "⚙"];
         // Fixed na savings kada buwan; 50% Needs; ang matitira ay Wants.
         const SAVE = 5000;
         function split(income) {
@@ -1051,7 +1046,7 @@ var o=[];var l=Array.isArray(e);for(f=n.s.c;f<=n.e.c;++f)s[f]=ya(f);for(var c=n.
         }
         function dashboard() {
           let t = totals();
-          return `${reminders()}${filters()}${insights()}<div class="grid section">${card("Monthly Income", t.income, "Salary cutoffs combined")}${card("Total Expenses", t.expense, "Needs + Wants")}${card("Savings Target", t.savings, "Fixed ₱5,000, not yet saved money")}${card("Money Remaining", t.remaining, "Income minus expenses")}</div><div class="rows section"><section class="card"><h2 class="title">Budget overview · ₱5,000 savings first</h2>${bars()}</section><section class="card"><h2 class="title">Yearly income & expenses</h2>${miniChart()}</section></div><section class="card section"><h2 class="title">Recent activity</h2>${recent()}</section>${state.cards.length ? cardpanel() : ""}${state.cards.length ? cardpanel() : ""}${debtpanel()}`;
+          return `${reminders()}${filters()}${insights()}<div class="grid section">${card("Monthly Income", t.income, "Salary cutoffs combined")}${card("Total Expenses", t.expense, "Needs + Wants")}${card("Savings Target", t.savings, "Fixed ₱5,000, not yet saved money")}${card("Money Remaining", t.remaining, "Income minus expenses")}</div><div class="rows section"><section class="card"><h2 class="title">Budget overview · ₱5,000 savings first</h2>${bars()}</section><section class="card"><h2 class="title">Yearly income & expenses</h2>${miniChart()}</section></div><section class="card section"><h2 class="title">Recent activity</h2>${recent()}</section>${state.cards.length ? cardpanel() : ""}${debtpanel()}`;
         }
         let xbase = null,
           xout = null,
@@ -1219,6 +1214,7 @@ var o=[];var l=Array.isArray(e);for(f=n.s.c;f<=n.e.c;++f)s[f]=ya(f);for(var c=n.
               v.forEach((a, i) => s.set("EFGHIJK"[i] + last, a));
             }
           }
+          const bk = await sheet("Bank"); if (bk) for (let i = 0; i < Math.max(8, accounts.length); i++) { bk.set("C" + (3 + i), accounts[i] || ""); if (i >= 8) bk.set("D" + (3 + i), bankbalance(accounts[i])); }
           s = await sheet("SALARY");
           if (s)
             state.salary.forEach((x) => {
@@ -1326,7 +1322,7 @@ var o=[];var l=Array.isArray(e);for(f=n.s.c;f<=n.e.c;++f)s[f]=ya(f);for(var c=n.
           return zip.generateAsync({ type: "uint8array" });
         }
         const idb = (mode, run) => new Promise((ok, bad) => {
-          const open = indexedDB.open("elynPwa", 1);
+          const open = indexedDB.open("elynPwa10", 1);
           open.onupgradeneeded = () => open.result.createObjectStore("files");
           open.onerror = () => bad(open.error);
           open.onsuccess = () => { const q = run(open.result.transaction("files", mode).objectStore("files")); q.onsuccess = () => ok(q.result); q.onerror = () => bad(q.error); };
@@ -1360,16 +1356,16 @@ var o=[];var l=Array.isArray(e);for(f=n.s.c;f<=n.e.c;++f)s[f]=ya(f);for(var c=n.
               const v = prompt("Credit limit for " + c + ":", cards[c]);
               if (v !== null && Number(v.replace(/,/g, "")) >= 0) cards[c] = Number(v.replace(/,/g, ""));
             }
-            localStorage.setItem("elnCards", JSON.stringify(cards));
+            localStorage.setItem("e1aCards", JSON.stringify(cards));
             render();
           }
           if (e.target.id === "restorebak") {
-            const list = vault.keys().filter((k) => k.startsWith("elnBak_")).sort().reverse();
+            const list = vault.keys().filter((k) => k.startsWith("e1aBak_")).sort().reverse();
             if (!list.length) return alert("No automatic backup yet.");
             const day = prompt("Type the date to restore:\n" + list.map((k) => k.slice(7)).join("\n"), list[0].slice(7));
-            if (!day || !list.includes("elnBak_" + day)) return;
+            if (!day || !list.includes("e1aBak_" + day)) return;
             if (!confirm("Replace current records with the " + day + " backup?")) return;
-            state = { ...state, ...JSON.parse(vault.getItem("elnBak_" + day)) };
+            state = { ...state, ...JSON.parse(vault.getItem("e1aBak_" + day)) };
             if (save()) render();
           }
         });
@@ -1422,7 +1418,7 @@ var o=[];var l=Array.isArray(e);for(f=n.s.c;f<=n.e.c;++f)s[f]=ya(f);for(var c=n.
         }
         function apply(r) {
           rev = r.rev;
-          if (r.data) state = { debts: [], due: [], goals: [], trash: [], cards: [], banks: [], ...JSON.parse(r.data), trash: [] };
+          if (r.data) state = { debts: [], due: [], goals: [], trash: [], cards: [], banks: [], reminders: [], seed: [], ...JSON.parse(r.data), trash: [] };
           render();
         }
         function pull() {
@@ -1460,7 +1456,7 @@ var o=[];var l=Array.isArray(e);for(f=n.s.c;f<=n.e.c;++f)s[f]=ya(f);for(var c=n.
           for (let r = 1; sheet["A" + r]; r++) text += sheet["A" + r].v;
           const data = JSON.parse(text);
           if (!confirm("Restore this backup exactly? It will REPLACE the current records in the app.")) return;
-          state = { salary: [], expenses: [], flows: [], trips: [], medicine: [], debts: [], due: [], goals: [], ...data, trash: [], cards: [], banks: [] };
+          state = { salary: [], expenses: [], flows: [], trips: [], medicine: [], debts: [], due: [], goals: [], ...data, trash: [], cards: [], banks: [], reminders: [], seed: [] };
           if (save()) { render(); alert("Backup restored."); }
         }
         function repairImport() {
@@ -1706,7 +1702,7 @@ function aipage() {
   <button class="btn secondary small" id="aiadvice" style="margin-top:10px">Give me advice for this month</button> <button class="btn secondary small" id="aiclear" style="margin-top:10px">Clear chat</button></section>`;
 }
 function ask(q) {
-  if (!q.trim()) return;
+  if (!q.trim()) return; const now = instant(q); if (now) { chat.push(["You", q], ["Assistant", now]); return render(); }
   chat.push(["You", q], ["Assistant", "Thinking..."]);
   render();
   const reply = chat[chat.length - 1]; const done = (text) => { reply[1] = text; if (page === "AI Assistant") render(); };
@@ -1745,7 +1741,7 @@ function actionButtons(type, id) {
         function reminders() {
           const list = [
             ...Object.keys(cards).map((c) => [c, cardinfo(c).bill, cardinfo(c).due]),
-            ...state.debts.map((d) => [d.name, owed(d), d.due]),
+            ...state.debts.map((d) => [d.name, owed(d), d.due]), ...state.reminders.filter((r) => daysLeft(r.date) >= 0).map((r) => [r.name, num(r.amount) || 0.001, r.date]),
           ].filter(([, v, d]) => v > 0 && d && daysLeft(d) <= 7);
           return list.map(([n, v, d]) => `<div class="notice" style="background:#fff1f2;border-color:#fda4af;color:#be123c">⏰ <b>${esc(n)}</b>: ${money(v)} due ${when(d)}</div>`).join("");
         }
@@ -1761,7 +1757,7 @@ function actionButtons(type, id) {
         function cardpanel() {
           return `<section class="card section"><h2 class="title">Credit card bills</h2><div class="accountgrid">${Object.keys(cards).map((c) => {
             const i = cardinfo(c);
-            return `<div class="card account"><div class="muted">▣ ${c}</div><strong>${money(i.now)}</strong><span class="muted">Total utang ngayon</span><span>Statement ${longdate(i.stmt)}: ${status(i.bill)}</span><span class="muted">Due: ${when(i.due)}</span><div class="tools">${i.now ? `<button class="btn small" data-pay="card|${c}">Pay</button>` : ""}<button class="btn secondary small" data-due="${c}">Change due date</button></div></div>`;
+            return `<div class="card account"><div class="muted">▣ ${c}</div><strong>${money(i.now)}</strong><span class="muted">Total utang ngayon</span><span>Statement ${longdate(i.stmt)}: ${status(i.bill)}</span>${i.bill === 0 && i.now > 0 ? `<span class="muted">${money(i.now)} is new spending, for your next statement.</span>` : ""}${i.now > 0 ? `${i.bill > 0 ? `<span class="muted">Due: ${when(i.due)}</span>` : ""}<div class="tools"><button class="btn small" data-pay="card|${c}">Pay</button>${i.bill > 0 ? `<button class="btn secondary small" data-due="${c}">Change due date</button>` : ""}</div>` : `<b style="color:#15935a">Paid ✓ No balance</b>`}</div>`;
           }).join("")}</div></section>`;
         }
         function debtpanel() {
@@ -1792,7 +1788,7 @@ function actionButtons(type, id) {
           }));
         }
         function allflows() {
-          return state.flows.concat(
+          return state.flows.concat(salaryflows(),
             state.debts.filter((d) => d.into).map((d) => ({ id: d.id, date: d.date, from: "", to: d.into, description: "Borrowed from " + d.name, amount: d.amount, auto: 1, src: "debts" })),
             state.expenses
               .filter((x) => x.paid)
@@ -1807,7 +1803,7 @@ function actionButtons(type, id) {
               })),
           );
         }
-        const q = {}, hints = { cards: "Search card", banks: "Search bank", goals: "Search: goal name or date", debts: "Search: name, note, date, amount, paid or unpaid",
+        const q = {}, hints = { cards: "Search card", banks: "Search bank", reminders: "Search reminder", goals: "Search: goal name or date", debts: "Search: name, note, date, amount, paid or unpaid",
             salary: "Search: year, month or amount",
             expenses: "Search: description, category, date or amount",
             flows: "Search: description, account, date or amount",
@@ -1884,7 +1880,7 @@ function actionButtons(type, id) {
             .reverse();
           let configs = {
             salary: [
-              ["Cutoff 1", (x) => money(x.first)],
+              ["Bank", (x) => esc(x.bank || "-")], ["Cutoff 1", (x) => money(x.first)],
               ["Cutoff 2", (x) => money(x.second)],
               ["Total", (x) => money(num(x.first) + num(x.second))],
             ],
@@ -1908,10 +1904,7 @@ function actionButtons(type, id) {
               ["Destination", (x) => esc(x.destination)],
               ["Departure", (x) => longdate(x.date)],
               ["Return", (x) => longdate(x.back)],
-              ...["flight", "hotel", "food", "transport", "activities", "shopping", "other"].map((k) => [k[0].toUpperCase() + k.slice(1), (x) => money(x[k])]),
-              ["Total cost", (x) => money(["flight", "hotel", "food", "transport", "activities", "shopping", "other"].reduce((v, k) => v + num(x[k]), 0))],
-              ["Budget", (x) => money(x.budget)],
-              ["Spent (tracked)", (x) => money(sum(state.expenses.filter((e) => e.trip === x.id)))],
+              ["Budget", (x) => money(x.budget)], ["Duration", tripDays], ["Total spent", (x) => money(tripSpent(x))], ["Remaining", tripLeft], ...TK.map((k) => [k[0].toUpperCase() + k.slice(1), (x) => money(x[k])]),
             ],
             medicine: [
               ["Medicine", (x) => esc(x.name)],
@@ -1927,6 +1920,7 @@ function actionButtons(type, id) {
             ["Available", (x) => money(num(x.limit) + bankbalance(x.name))],
           ];
           configs.banks = [["Bank", (x) => esc(x.name)], ["Balance", (x) => money(bankbalance(x.name))]];
+          configs.reminders = [["Date", (x) => longdate(x.date)], ["Reminder", (x) => esc(x.name)], ["Amount", (x) => money(x.amount)]];
           configs.goals = [
             ["Goal", (x) => esc(x.name)],
             ["Target", (x) => money(x.target)],
@@ -1999,14 +1993,105 @@ function actionButtons(type, id) {
         function settings() {
           return `<div class="card"><h2 class="title">Your data and backups</h2><p class="muted">Saved on this device first, then synced to your Google Drive once sync is set up. Export a JSON backup regularly.</p><div class="tools"><button class="btn" id="export">↓ Export JSON backup</button><label class="btn secondary" for="import" style="cursor:pointer">↑ Import JSON backup</label><input id="import" type="file" accept="application/json,.json" class="hide"><button class="btn danger" id="reset">Clear all data</button></div></div><div class="card section"><h2 class="title">Import Excel</h2><p class="muted">Choose your template to add its records.</p><input type="file" id="xlimport" accept=".xlsx"><p class="muted">Wrong bank balances after an old import?</p><button class="btn secondary" id="repair">Fix imported records</button></div><div class="card section"><h2 class="title">Excel backup</h2><p class="muted">Downloads your template filled with your latest records.</p><div class="tools"><button class="btn" id="xlpick">Download Excel</button><button class="btn secondary" id="restorebak">Restore automatic backup</button><button class="btn" id="syncsetup">Set up sync</button><button class="btn secondary" id="locknow">Lock now</button><button class="btn danger" id="revoke">Log out all devices</button></div></div><div class="card section"><h2 class="title">Included features</h2><p class="muted">Responsive interface · PHP currency · Salary cutoffs · ₱5,000 savings-first budget · Expense categories · Bank balances · Cash Flow transfers · Travel · Medicine · Excel import and backup · Works offline</p></div>`;
         }
-        const baseAccounts = accounts.length;
-        function lists() {
-          accounts.length = baseAccounts;
-          state.banks.forEach((b) => accounts.includes(b.name) || accounts.push(b.name));
-          for (const k in cards) delete cards[k];
-          state.cards.forEach((c) => { cards[c.name] = num(c.limit); cycles[c.name] = [num(c.day) || 1, num(c.grace) || 20]; });
-        }
-        const cardspage = () => `${generic("cards", "Credit Card", "Limit, nagamit at natitira. Pindutin ang Edit para baguhin ang limit.")}<div class="section"></div>${generic("banks", "Bank", "Magdagdag ng ibang bank o e-wallet.")}`;
+        const CC = "PH:PHP US:USD JP:JPY GB:GBP CN:CNY HK:HKD TW:TWD KR:KRW SG:SGD MY:MYR TH:THB ID:IDR VN:VND BN:BND KH:KHR LA:LAK MM:MMK IN:INR PK:PKR BD:BDT LK:LKR NP:NPR BT:BTN MV:MVR AF:AFN AU:AUD NZ:NZD FJ:FJD PG:PGK SB:SBD TO:TOP VU:VUV WS:WST CA:CAD MX:MXN BR:BRL AR:ARS CL:CLP CO:COP PE:PEN UY:UYU PY:PYG BO:BOB VE:VES EC:USD GY:GYD SR:SRD GT:GTQ HN:HNL NI:NIO CR:CRC PA:PAB SV:USD BZ:BZD CU:CUP DO:DOP HT:HTG JM:JMD TT:TTD BS:BSD BB:BBD AG:XCD DM:XCD GD:XCD KN:XCD LC:XCD VC:XCD AT:EUR BE:EUR HR:EUR CY:EUR EE:EUR FI:EUR FR:EUR DE:EUR GR:EUR IE:EUR IT:EUR LV:EUR LT:EUR LU:EUR MT:EUR NL:EUR PT:EUR SK:EUR SI:EUR ES:EUR AD:EUR MC:EUR SM:EUR VA:EUR ME:EUR XK:EUR BG:EUR CH:CHF LI:CHF NO:NOK SE:SEK DK:DKK IS:ISK PL:PLN CZ:CZK HU:HUF RO:RON RS:RSD BA:BAM MK:MKD AL:ALL MD:MDL UA:UAH BY:BYN RU:RUB GE:GEL AM:AMD AZ:AZN KZ:KZT KG:KGS TJ:TJS TM:TMT UZ:UZS MN:MNT TR:TRY IL:ILS PS:ILS JO:JOD LB:LBP SY:SYP IQ:IQD IR:IRR SA:SAR AE:AED QA:QAR KW:KWD BH:BHD OM:OMR YE:YER EG:EGP LY:LYD TN:TND DZ:DZD MA:MAD MR:MRU SD:SDG SS:SSP ET:ETB ER:ERN DJ:DJF SO:SOS KE:KES UG:UGX TZ:TZS RW:RWF BI:BIF CD:CDF CG:XAF CM:XAF CF:XAF TD:XAF GA:XAF GQ:XAF NG:NGN GH:GHS CI:XOF SN:XOF ML:XOF BF:XOF NE:XOF TG:XOF BJ:XOF GW:XOF GM:GMD GN:GNF SL:SLE LR:LRD CV:CVE ST:STN AO:AOA ZM:ZMW ZW:ZWG MW:MWK MZ:MZN BW:BWP NA:NAD ZA:ZAR LS:LSL SZ:SZL MG:MGA MU:MUR SC:SCR KM:KMF KI:AUD NR:AUD TV:AUD FM:USD MH:USD PW:USD TL:USD KP:KPW".split(" ").map((x) => x.split(":"));
+const cur = () => CC.find((x) => x[0] === localStorage.getItem("v8Country")) || CC[0];
+const symbol = () => new Intl.NumberFormat("en", { style: "currency", currency: cur()[1], currencyDisplay: "narrowSymbol" }).formatToParts(0).find((p) => p.type === "currency").value;
+const fmtmoney = (n) => { try { return new Intl.NumberFormat("en", { style: "currency", currency: cur()[1], currencyDisplay: "narrowSymbol" }).format(Number(n || 0)); } catch (e) { return cur()[1] + " " + Number(n || 0).toFixed(2); } };
+function countrybox() {
+  const rn = new Intl.DisplayNames(["en"], { type: "region" }), cn = new Intl.DisplayNames(["en"], { type: "currency" });
+  return `<div class="card section"><h2 class="title">Country and currency</h2><select id="countrypick" style="width:100%">${CC.map(([c, m]) => [rn.of(c), c, cn.of(m)]).sort((a, b) => a[0].localeCompare(b[0])).map(([n, c, m]) => `<option value="${c}" ${c === cur()[0] ? "selected" : ""}>${n} (${m})</option>`).join("")}</select><p class="muted">Changes the currency sign only. Amounts are not converted.</p></div>`;
+}
+const paylist = (val) => `<optgroup label="Cash / Debit / e-wallet">${accounts.map((a) => `<option value="${esc(a)}" ${val === a ? "selected" : ""}>${esc(a)}${a === "Cash" ? "" : " (Debit / account)"}</option>`).join("")}</optgroup><optgroup label="Credit cards">${Object.keys(cards).map((c) => `<option value="${esc(c)}" ${val === c ? "selected" : ""}>${esc(c)}</option>`).join("")}</optgroup>`;
+const ccname = (n) => (/credit card$/i.test(n.trim()) ? n.trim() : n.trim() + " Credit Card");
+// lumang card na walang "Credit Card" sa pangalan: ayusin pati mga record; alisin ang doble
+function fixcards() {
+  const seen = {};
+  state.cards = state.cards.filter((c) => {
+    const old = c.name, name = ccname(old);
+    if (old !== name) {
+      if (!state.banks.some((b) => b.name === old)) {
+        state.expenses.forEach((x) => x.paid === old && (x.paid = name));
+        state.flows.forEach((f) => { if (f.from === old) f.from = name; if (f.to === old) f.to = name; });
+      }
+      c.name = name;
+    }
+    const k = name.toLowerCase();
+    return seen[k] ? false : (seen[k] = true);
+  });
+}
+document.addEventListener("change", (e) => { if (e.target.id === "countrypick") { localStorage.setItem("v8Country", e.target.value); location.reload(); } });
+addEventListener("DOMContentLoaded", () => {
+  const b = document.createElement("button");
+  b.id = "burger"; b.textContent = "☰"; b.setAttribute("aria-label", "Menu");
+  document.body.append(b);
+  b.onclick = () => document.body.classList.toggle("menu");
+  document.addEventListener("click", (e) => e.target.closest(".side [data-page]") && innerWidth <= 700 && document.body.classList.remove("menu"), true);
+});
+const BASE_ACC = accounts.slice(), BASE_CARDS = { ...cards };
+function lists() {
+  if (!state.seed.length) {
+    const used = new Set(["Cash", ...state.flows.flatMap((f) => [f.from, f.to]), ...state.expenses.map((x) => x.paid)]);
+    BASE_ACC.filter((a) => used.has(a) && !state.banks.some((b) => b.name === a)).forEach((name) => state.banks.push({ id: name, name }));
+    Object.keys(BASE_CARDS).filter((c) => used.has(c) && !state.cards.some((b) => b.name === c)).forEach((name) => state.cards.push({ id: name, name, limit: BASE_CARDS[name], day: cycles[name]?.[0] || 1, grace: cycles[name]?.[1] || 20 }));
+    state.seed = [1];
+  }
+  fixcards();
+  accounts.length = 0;
+  state.banks.forEach((b) => accounts.push(b.name));
+  for (const k in cards) delete cards[k];
+  state.cards.forEach((c) => { cards[c.name] = num(c.limit); cycles[c.name] = [num(c.day) || 1, num(c.grace) || 20]; });
+}
+function salaryflows() {
+  return state.salary.flatMap((s) => [["first", "d1", 15, "1st Cutoff"], ["second", "d2", new Date(s.year, s.month, 0).getDate(), "2nd Cutoff"]]
+    .filter(([k]) => s.bank && num(s[k]) > 0).map(([k, d, day, name]) => {
+      const when = s[d] || s.year + "-" + String(s.month).padStart(2, "0") + "-" + day;
+      return { id: s.id, date: when, from: "", to: s.bank, description: longdate(when) + " • " + name, amount: num(s[k]), auto: 1, src: "salary" };
+    }));
+}
+const THEMES = { "Default": ["#10a77b", "#101d33", "#f3f6fb"], "🎀 Pink Princess": ["#e0559a", "#8d2c64", "#fff5fa"], "💜 Lavender Dream": ["#8b5cf6", "#4c2a85", "#f7f3ff"], "🌸 Rose Gold": ["#b76e79", "#6e3f47", "#fbf3ee"], "🍓 Strawberry": ["#d9264e", "#7a1230", "#fff1f3"], "🌊 Ocean Blue": ["#1d6fe0", "#0b2f66", "#f2f8ff"], "🌿 Emerald": ["#0f8a5f", "#0c3b2e", "#f8f6ea"], "🖤 Midnight Gold": ["#c9a227", "#050505", "#141414", 1], "🤍 Minimalist": ["#4b5563", "#374151", "#fafafa"], "☕ Mocha": ["#8b5e3c", "#4a2f1d", "#f7efe4"], "💎 Royal Purple": ["#c9a227", "#2e1065", "#f6f2ff"] };
+function theme(name) {
+  if (!THEMES[name] || name === "Default") { document.getElementById("themecss")?.remove(); localStorage.setItem("v8Theme", "Default"); return; }
+  const [a, n, bg, dark] = THEMES[name];
+  let e = document.getElementById("themecss");
+  if (!e) document.head.append((e = Object.assign(document.createElement("style"), { id: "themecss" })));
+  e.textContent = `:root{--accent:${a};--nav:${n};background:${bg}}.mobilehead{background:${n}}.fill,.cbar span{background:${a}}` + (dark ? `:root{--card:#1f1f1f;--ink:#f7edd0;--muted:#b9ad88;--line:#3b3520;color:#f7edd0}.btn{color:#111}.btn.secondary{background:#1f1f1f}` : "");
+  localStorage.setItem("v8Theme", name);
+}
+theme(localStorage.getItem("v8Theme"));
+document.addEventListener("change", (e) => e.target.id === "themepick" && theme(e.target.value));
+const themebox = () => `<div class="card section"><h2 class="title">Theme</h2><select id="themepick">${Object.keys(THEMES).map((t) => `<option ${t === localStorage.getItem("v8Theme") ? "selected" : ""}>${t}</option>`).join("")}</select></div>`;
+const TK = ["flight", "hotel", "food", "transport", "activities", "shopping", "other"];
+const tripSpent = (x) => TK.reduce((v, k) => v + num(x[k]), 0) + sum(state.expenses.filter((e) => e.trip === x.id));
+const tripDays = (x) => (x.date && x.back ? Math.round((Date.parse(x.back) - Date.parse(x.date)) / 864e5) + 1 + " days" : "-");
+function tripLeft(x) {
+  const used = tripSpent(x), left = num(x.budget) - used, p = x.budget ? Math.min(100, Math.round((used / x.budget) * 100)) : 0;
+  return `<b style="color:${left < 0 ? "#d92d45" : "#15935a"}">${left < 0 ? "⚠ Over by " + money(-left) : money(left)}</b><div class="track" style="min-width:90px"><div class="fill" style="width:${p}%"></div></div>`;
+}
+function events() {
+  return [
+    ...salaryflows().map((f) => [f.date, "💰 Salary " + money(f.amount)]),
+    ...Object.keys(cards).filter((c) => cardinfo(c).bill > 0).map((c) => [cardinfo(c).due, "💳 " + c + " " + money(cardinfo(c).bill)]),
+    ...state.debts.filter((d) => d.due && owed(d) > 0).map((d) => [d.due, "🤝 " + d.name + " " + money(owed(d))]),
+    ...state.reminders.map((r) => [r.date, "🔔 " + r.name + (num(r.amount) ? " " + money(r.amount) : "")]),
+  ];
+}
+function calendar() {
+  const ym = yr + "-" + String(mo).padStart(2, "0"), first = new Date(yr, mo - 1, 1).getDay(), all = events();
+  const cells = Array(first).fill("<div></div>").concat(Array.from({ length: new Date(yr, mo, 0).getDate() }, (_, i) => {
+    const d = ym + "-" + String(i + 1).padStart(2, "0");
+    return `<div style="border:1px solid var(--line);border-radius:8px;min-height:64px;padding:4px;font-size:10px;overflow-wrap:anywhere"><b>${i + 1}</b>${all.filter((e) => e[0] === d).map((e) => `<div>${esc(e[1])}</div>`).join("")}</div>`;
+  }));
+  return `${filters()}<section class="card section"><div style="display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:4px">${["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"].map((d) => `<b class="muted">${d}</b>`).join("")}${cells.join("")}</div></section><div class="section">${generic("reminders", "Reminder", "Bills, salary and other reminders")}</div>`;
+}
+const split_ = (i) => (typeof split === "function" ? split(i) : { need: i * 0.6, want: i * 0.2 });
+function instant(q) {
+  const t = totals();
+  if (/gastu|spend|budget|afford|natitira|wants|needs/i.test(q) && !/[0-9]{3}/.test(q)) return `This month: Needs left ${money(split_(t.income).need - t.need)}, Wants left ${money(split_(t.income).want - t.want)}.`;
+  if (/balance|pera|money|bank/i.test(q)) return accounts.map((a) => a + ": " + money(bankbalance(a))).join("\n") || "No bank added yet.";
+  if (/utang|debt|card/i.test(q)) return [...state.debts.filter((d) => owed(d) > 0).map((d) => d.name + ": " + money(owed(d))), ...Object.keys(cards).map((c) => c + ": " + money(Math.max(0, -bankbalance(c))))].join("\n") || "No debts.";
+  return "";
+}
+const cardspage = () => `${generic("cards", "Credit Card", "Limit, nagamit at natitira. Pindutin ang Edit para baguhin ang limit.")}<div class="section"></div>${generic("banks", "Bank", "Magdagdag ng ibang bank o e-wallet.")}`;
         function render() { lists();
           nav();
           $("#pagetitle").textContent = page;
@@ -2015,7 +2100,7 @@ function actionButtons(type, id) {
               ? "A clearer view of your financial life."
               : "Manage and review your personal finance records.";
           let out = {
-            Dashboard: dashboard, "Cards & Banks": cardspage, "AI Assistant": aipage, Goals: () => generic("goals", "Goal", "Savings goals"), Search: searchpage,  "Lifetime Budget": lifetime, Debts: () => generic("debts", "Debt", "Money you borrowed"),
+            Dashboard: dashboard, Calendar: calendar, "Cards & Banks": cardspage, "AI Assistant": aipage, Goals: () => generic("goals", "Goal", "Savings goals"), Search: searchpage,  "Lifetime Budget": lifetime, Debts: () => generic("debts", "Debt", "Money you borrowed"),
             Salary: () => generic("salary", "Salary", "Monthly salary"),
             Expenses: () => generic("expenses", "Expense", "Daily expenses"),
             Budget: budget,
@@ -2025,7 +2110,7 @@ function actionButtons(type, id) {
             Reports: reports,
             Travel: () => generic("trips", "Trip", "Travel budgets"),
             Medicine: () => generic("medicine", "Medicine", "Medicine price list"),
-            Settings: settings,
+            Settings: () => countrybox() + themebox() + settings(),
           };
           $("#content").innerHTML = out[page]();
           bindfilters(); bindsearch(); bindpay(); bindextra(); bindai();
@@ -2078,7 +2163,7 @@ function actionButtons(type, id) {
                 if (
                   obj.format !== "FinanceTrackerPro" ||
                   !obj.data ||
-                  !Object.keys(state).every((k) => k === "debts" || k === "due" || k === "goals" || k === "trash" || k === "cards" || k === "banks" || Array.isArray(obj.data[k]))
+                  !Object.keys(state).every((k) => k === "debts" || k === "due" || k === "goals" || k === "trash" || k === "cards" || k === "banks" || k === "reminders" || k === "seed" || Array.isArray(obj.data[k]))
                 )
                   throw Error("Incorrect backup format");
                 if (confirm("Replace all current data with this backup?")) {
@@ -2103,8 +2188,8 @@ function actionButtons(type, id) {
           salary: [
             ["year", "Year", "number"],
             ["month", "Month (1–12)", "number"],
-            ["first", "First cutoff salary", "number"],
-            ["second", "Second cutoff salary", "number"],
+            ["first", "First cutoff salary", "number"], ["d1", "Date received (1st)", "date"],
+            ["second", "Second cutoff salary", "number"], ["d2", "Date received (2nd)", "date"], ["bank", "Deposit to (bank account)", "account"],
           ],
           expenses: [
             ["date", "Date", "date"],
@@ -2130,7 +2215,7 @@ function actionButtons(type, id) {
             ["into", "Money received in (optional)", "cash"],
           ],
           cards: [["name", "Card name", "text"], ["limit", "Credit limit (₱)", "number"], ["day", "Statement day of month (1-28)", "number"], ["grace", "Days from statement to due date", "number"]],
-          banks: [["name", "Bank or e-wallet name", "text"]],
+          banks: [["name", "Bank or e-wallet name", "text"]], reminders: [["date", "Date", "date"], ["name", "Reminder (bill, salary, etc.)", "text"], ["amount", "Amount (optional)", "number"]],
           goals: [ ["name", "Goal name", "text"],
             ["target", "Target amount (₱)", "number"],
             ["saved", "Saved so far (₱)", "number"],
@@ -2171,12 +2256,12 @@ function actionButtons(type, id) {
           else if (type === "cash")
             input = `<select name="${k}">${option(["", ...accounts], val)}</select>`;
           else if (type === "paid")
-            input = `<select name="paid" required><option value="">Select...</option>${option([...accounts, ...Object.keys(cards)], val)}</select>`;
+            input = `<select name="paid" required><option value="">Select...</option>${paylist(val)}</select>`;
           else if (type === "trip")
             input = `<select name="trip">${option(["", ...state.trips.map((x) => x.id)], val).replace(/<option value="([^"]+)">([^<]+)<\/option>/g, (all, id, text) => all)}</select>`;
           else
             input = `<input class="wide" name="${k}" type="${type}" value="${esc(val)}" ${type === "number" ? 'step="any"' : ""} ${["name", "date", "amount", "year", "month", "first", "second", "price", "budget"].includes(k) ? "required" : ""}>`;
-          return `<label class="field">${label}${input}</label>`;
+          return `<label class="field">${label.replace("₱", symbol())}${input}</label>`;
         }
         function openForm(t, id, preset) { lists();
           formType = t;
@@ -2198,7 +2283,7 @@ function actionButtons(type, id) {
             {
               salary: "salary",
               expenses: "expense",
-              flows: "cash flow", debts: "debt", goals: "goal", cards: "credit card", banks: "bank",
+              flows: "cash flow", debts: "debt", goals: "goal", cards: "credit card", banks: "bank", reminders: "reminder",
               trips: "trip",
               medicine: "medicine",
             }[t];
@@ -2275,7 +2360,7 @@ function actionButtons(type, id) {
           }
           if (formType === "trips" && r.back && r.back < r.date) return alert("Return date cannot be before the departure date.");
           if (formType === "cards" || formType === "banks") {
-            r.name = r.name.trim();
+            r.name = formType === "cards" ? ccname(r.name) : r.name.trim();
             const old = editing && state[formType].find((x) => x.id === editing);
             if (old && old.name !== r.name) return alert("The name cannot be changed because records use it.");
             if (!old && [...accounts, ...Object.keys(cards)].some((a) => a.toLowerCase() === r.name.toLowerCase())) return alert("That name already exists.");
