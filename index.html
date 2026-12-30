@@ -1152,10 +1152,12 @@ var o=[];var l=Array.isArray(e);for(f=n.s.c;f<=n.e.c;++f)s[f]=ya(f);for(var c=n.
               d,
               get,
               set,
+              setf: (ref, f) => { set(ref, 0); const c = find(ref); while (c.firstChild) c.removeChild(c.firstChild); const e = d.createElementNS(data.namespaceURI, "f"); e.textContent = f; c.appendChild(e); },
               max: Math.max(...Object.keys(rows).map(Number)),
             });
           }
           // Expenses: one row per day, one column per category
+          const descs = {}, notes = [];
           const sums = {};
           state.expenses.forEach((x) => {
             const list = cats[x.group] || [],
@@ -1167,6 +1169,7 @@ var o=[];var l=Array.isArray(e);for(f=n.s.c;f<=n.e.c;++f)s[f]=ya(f);for(var c=n.
             }
             const k = [y, m, dd, cl((x.group === "Needs" ? 6 : 22) + i)];
             sums[k] = (sums[k] || 0) + num(x.amount);
+            (descs[k] = descs[k] || []).push((x.description || x.category) + ": " + money(x.amount) + (x.paid ? " (" + x.paid + ")" : ""));
           });
           for (const k in sums) {
             const [y, m, dd, col] = k.split(","),
@@ -1181,7 +1184,7 @@ var o=[];var l=Array.isArray(e);for(f=n.s.c;f<=n.e.c;++f)s[f]=ya(f);for(var c=n.
               const day = +s.get("C" + r);
               if (day === 1) month++;
               if (month === +m && day === +dd) {
-                s.set(col + r, sums[k]);
+                s.set(col + r, sums[k]); notes.push([y, col + r, k]);
                 break;
               }
             }
@@ -1214,8 +1217,63 @@ var o=[];var l=Array.isArray(e);for(f=n.s.c;f<=n.e.c;++f)s[f]=ya(f);for(var c=n.
               v.forEach((a, i) => s.set("EFGHIJK"[i] + last, a));
             }
           }
-          const bk = await sheet("Bank"); if (bk) for (let i = 0; i < Math.max(8, accounts.length); i++) { bk.set("C" + (3 + i), accounts[i] || ""); if (i >= 8) bk.set("D" + (3 + i), bankbalance(accounts[i])); }
-          s = await sheet("SALARY");
+          {
+// Dashboard at Bank sheet: mga bank at credit card lang na idinagdag ng user.
+const flowsum = (ref, plus, minus) => `SUMIFS('Cash Flow'!K:K,'Cash Flow'!${plus}:${plus},${ref})-SUMIFS('Cash Flow'!K:K,'Cash Flow'!${minus}:${minus},${ref})`;
+const used = new Set(allflows().flatMap((f) => [f.from, f.to]));
+const banks = accounts.filter((a) => a !== "Cash" || used.has("Cash")), ccs = Object.keys(cards);
+const rows = [...banks.map((n) => [n, false]), ...ccs.map((n) => [n, true])];
+const dash = await sheet("Dashboard");
+if (dash) for (let i = 0; i < Math.max(8, Math.min(rows.length, 11)); i++) {
+  const r = 12 + i, [name, isCard] = rows[i] || [];
+  dash.set("B" + r, name ? (isCard ? name + " (utang)" : name) : "");
+  if (!name) dash.set("C" + r, "");
+  else dash.setf("C" + r, flowsum(`"${name.replace(/"/g, '""')}"`, isCard ? "I" : "J", isCard ? "J" : "I"));
+}
+const bk = await sheet("Bank");
+if (bk) for (let i = 0; i < Math.max(8, banks.length); i++) {
+  const r = 3 + i;
+  bk.set("C" + r, banks[i] || "");
+  if (banks[i]) bk.setf("D" + r, flowsum("C" + r, "J", "I")); else bk.set("D" + r, "");
+}
+const cf = await sheet("Cash Flow");
+if (cf) [...cf.d.getElementsByTagName("formula1")].forEach((e) => (e.textContent = '"' + [...banks, ...ccs].join(",").replace(/"/g, "").slice(0, 250) + '"'));
+// Walang kulay ang mga bank row, at may sariling Credit Cards sheet.
+let headStyle = 0, bodyStyle = 0;
+if (dash) {
+  const cellsOf = [...dash.d.getElementsByTagName("c")], at = (r) => cellsOf.find((c) => c.getAttribute("r") === r);
+  headStyle = +(at("B11")?.getAttribute("s") || 0);
+  const plain = +(at("C12")?.getAttribute("s") || 0);
+  bodyStyle = plain;
+  const sx = new DOMParser().parseFromString(await z.file("xl/styles.xml").async("string"), "application/xml");
+  const xfs = sx.getElementsByTagName("cellXfs")[0], list = [...xfs.getElementsByTagName("xf")], made = {};
+  cellsOf.forEach((c) => {
+    if (!/^[BC](1[2-9]|2[0-2])$/.test(c.getAttribute("r"))) return;
+    const s = +(c.getAttribute("s") || 0);
+    if (made[s] === undefined) {
+      const x = list[s].cloneNode(true);
+      x.setAttribute("fillId", "0");
+      x.setAttribute("fontId", list[plain].getAttribute("fontId"));
+      xfs.appendChild(x);
+      made[s] = xfs.getElementsByTagName("xf").length - 1;
+    }
+    c.setAttribute("s", made[s]);
+  });
+  xfs.setAttribute("count", xfs.getElementsByTagName("xf").length);
+  z.file("xl/styles.xml", new XMLSerializer().serializeToString(sx));
+}
+if (Object.keys(cards).length) {
+  const rows = [["Credit Card", "Limit", "Used", "Available", "Statement date", "Statement balance", "Due date", "Status"],
+    ...Object.keys(cards).map((c) => { const i = cardinfo(c); return [c, cards[c], i.now, cards[c] - i.now, longdate(i.stmt), i.bill, i.bill > 0 ? longdate(i.due) : "-", i.now > 0 ? "Unpaid" : "Paid"]; })];
+  const xml = rows.map((row, n) => `<row r="${n + 1}">${row.map((v, i) => { const ref = "ABCDEFGH"[i] + (n + 1), s = n ? bodyStyle : headStyle; return typeof v === "number" ? `<c r="${ref}" s="${s}"><v>${v}</v></c>` : `<c r="${ref}" s="${s}" t="inlineStr"><is><t>${esc(v)}</t></is></c>`; }).join("")}</row>`).join("");
+  z.file("xl/worksheets/sheetCards.xml", `<?xml version="1.0" encoding="UTF-8"?><worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><sheetViews><sheetView workbookViewId="0"><pane ySplit="1" topLeftCell="A2" state="frozen"/></sheetView></sheetViews><sheetFormatPr defaultRowHeight="18"/><cols><col min="1" max="1" width="30" customWidth="1"/><col min="2" max="8" width="20" customWidth="1"/></cols><sheetData>${xml}</sheetData></worksheet>`);
+  const add = async (path, tag, text) => z.file(path, (await z.file(path).async("string")).replace(tag, text + tag));
+  await add("xl/workbook.xml", "</sheets>", '<sheet name="Credit Cards" sheetId="997" r:id="rIdCards"/>');
+  await add("xl/_rels/workbook.xml.rels", "</Relationships>", '<Relationship Id="rIdCards" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheetCards.xml"/>');
+  await add("[Content_Types].xml", "</Types>", '<Override PartName="/xl/worksheets/sheetCards.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/>');
+}
+}
+                    s = await sheet("SALARY");
           if (s)
             state.salary.forEach((x) => {
               const c = 2 + (x.year - 2027) * 5,
@@ -1249,11 +1307,37 @@ var o=[];var l=Array.isArray(e);for(f=n.s.c;f<=n.e.c;++f)s[f]=ya(f);for(var c=n.
               s.set("B" + r, x.name);
               s.set("C" + r, x.destination);
               if (x.date) s.set("D" + r, Date.parse(x.date) / 864e5 + 25569);
-              const t = sum(state.expenses.filter((e) => e.trip === x.id));
-              if (t) s.set("N" + r, t);
+              if (x.back) {
+                s.set("E" + r, Date.parse(x.back) / 864e5 + 25569);
+                const all = [...s.d.getElementsByTagName("c")], at = (ref) => all.find((c) => c.getAttribute("r") === ref);
+                if (at("D" + r)?.getAttribute("s")) at("E" + r).setAttribute("s", at("D" + r).getAttribute("s"));
+              }
+              ["flight", "hotel", "food", "transport", "activities", "shopping"].forEach((k, i) => s.set("HIJKLM"[i] + r, num(x[k]) || ""));
+              s.set("N" + r, num(x.other) + sum(state.expenses.filter((e) => e.trip === x.id)) || "");
             });
           const X = (d) => new XMLSerializer().serializeToString(d);
           for (const o of Object.values(open)) z.file(o.p, X(o.d));
+// Comment sa year sheet: description, halaga at pinambayad ng bawat gastos sa cell na iyon.
+const bySheet = {};
+notes.forEach(([y, ref, k]) => (bySheet[y] = bySheet[y] || []).push([ref, descs[k].join("\n")]));
+let nn = 0;
+for (const [y, list] of Object.entries(bySheet)) {
+  const path = open[y].p, file = path.split("/").pop(), relp = "xl/worksheets/_rels/" + file + ".rels";
+  let xml = await z.file(path).async("string");
+  if (xml.includes("<legacyDrawing")) continue;
+  nn++;
+  z.file(`xl/commentsN${nn}.xml`, `<?xml version="1.0" encoding="UTF-8"?><comments xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><authors><author>Tracker</author></authors><commentList>${list.map(([ref, t]) => `<comment ref="${ref}" authorId="0"><text><r><t xml:space="preserve">${esc(t)}</t></r></text></comment>`).join("")}</commentList></comments>`);
+  z.file(`xl/drawings/vmlN${nn}.vml`, `<xml xmlns:v="urn:schemas-microsoft-com:vml" xmlns:o="urn:schemas-microsoft-com:office:office" xmlns:x="urn:schemas-microsoft-com:office:excel"><v:shapetype id="_x0000_t202" coordsize="21600,21600" o:spt="202" path="m,l,21600r21600,l21600,xe"/>${list.map(([ref], i) => `<v:shape id="_x0000_s${nn * 1024 + i + 1}" type="#_x0000_t202" style="position:absolute;width:200pt;height:70pt;visibility:hidden" fillcolor="#ffffe1"><v:textbox/><x:ClientData ObjectType="Note"><x:Row>${ref.replace(/\D/g, "") - 1}</x:Row><x:Column>${cn(ref.replace(/\d/g, "")) - 1}</x:Column></x:ClientData></v:shape>`).join("")}</xml>`);
+  const rel = `<Relationship Id="rIdNotes" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/comments" Target="../commentsN${nn}.xml"/><Relationship Id="rIdVml" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/vmlDrawing" Target="../drawings/vmlN${nn}.vml"/>`;
+  const old = z.file(relp) ? await z.file(relp).async("string") : '<?xml version="1.0" encoding="UTF-8"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"></Relationships>';
+  z.file(relp, old.replace("</Relationships>", rel + "</Relationships>"));
+  const at = ["<legacyDrawingHF", "<picture", "<oleObjects", "<controls", "<tableParts", "<extLst", "</worksheet>"].map((t) => xml.indexOf(t)).filter((i) => i > 0).sort((a, b) => a - b)[0];
+  z.file(path, xml.slice(0, at) + '<legacyDrawing xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships" r:id="rIdVml"/>' + xml.slice(at));
+  let types = await z.file("[Content_Types].xml").async("string");
+  if (!types.includes('Extension="vml"')) types = types.replace("</Types>", '<Default Extension="vml" ContentType="application/vnd.openxmlformats-officedocument.vmlDrawing"/></Types>');
+  z.file("[Content_Types].xml", types.replace("</Types>", `<Override PartName="/xl/commentsN${nn}.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.comments+xml"/></Types>`));
+}
+
           const rows = [["Date", "Due", "Owed to", "Note", "Borrowed", "Paid", "Balance", "Status"],
             ...state.debts.map((d) => [longdate(d.date), longdate(d.due), d.name, d.description, num(d.amount), paidOn(d.id), owed(d), owed(d) ? "Unpaid" : "Paid"])];
           const cell = (v, r, i) => typeof v === "number" ? `<c r="${"ABCDEFGH"[i]}${r}"><v>${v}</v></c>` : `<c r="${"ABCDEFGH"[i]}${r}" t="inlineStr"><is><t>${esc(v)}</t></is></c>`;
