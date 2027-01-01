@@ -769,7 +769,7 @@ setTimeout(sync, 1000);
       <main class="main">
         <header class="top">
           <div>
-            <div class="eyebrow">✿ ELYN’S MONEY DIARY ✿</div>
+            <div class="eyebrow">✿ ELYN’S MONEY DIARY · v13 ✿</div>
             <h1 id="pagetitle">Dashboard</h1>
             <div class="muted" id="subtitle">Your money, organised.</div>
           </div>
@@ -877,10 +877,10 @@ var o=[];var l=Array.isArray(e);for(f=n.s.c;f<=n.e.c;++f)s[f]=ya(f);for(var c=n.
             "GoTyme",
             "GCash",
           ];
-        let state = { salary: [], expenses: [], flows: [], trips: [], medicine: [], debts: [], due: [], goals: [], trash: [], cards: [], banks: [], reminders: [], seed: [] }, page = "Dashboard",
+        let state = { salary: [], expenses: [], flows: [], trips: [], medicine: [], debts: [], due: [], goals: [], trash: [], cards: [], banks: [], reminders: [], seed: [], recurring: [], recdone: [], limits: [] }, page = "Dashboard",
           editing = null,
           formType = "",
-          yr = Math.max(2027, new Date().getFullYear()), mo = new Date().getFullYear() < 2027 ? 1 : new Date().getMonth() + 1;
+          yr = new Date().getFullYear(), mo = new Date().getMonth() + 1;
         const $ = (s) => document.querySelector(s),
           money = (n) => fmtmoney(n),
           esc = (s) =>
@@ -905,9 +905,9 @@ var o=[];var l=Array.isArray(e);for(f=n.s.c;f<=n.e.c;++f)s[f]=ya(f);for(var c=n.
           "Bank Accounts", "Cards & Banks", "Debts", "Savings",
           "Reports",
           "Travel",
-          "Medicine", "Calendar", "Goals", "Search", "Settings",
+          "Medicine", "Category Limits", "Calendar", "Goals", "Search", "Settings",
         ];
-        const icons = ["◫", "✦", "∞", "◈", "▤", "◉", "⇄", "▣", "▭", "₱", "◇", "▥", "✈", "✚", "▦", "◎", "⌕", "⚙"];
+        const icons = ["◫", "✦", "∞", "◈", "▤", "◉", "⇄", "▣", "▭", "₱", "◇", "▥", "✈", "✚", "◔", "▦", "◎", "⌕", "⚙"];
         // Fixed na savings kada buwan; 50% Needs; ang matitira ay Wants.
         const SAVE = 5000;
         function split(income) {
@@ -959,15 +959,9 @@ var o=[];var l=Array.isArray(e);for(f=n.s.c;f<=n.e.c;++f)s[f]=ya(f);for(var c=n.
           return `<div class="card metric"><div class="label">${label}</div><div class="number">${money(value)}</div><div class="hint">${hint}</div></div>`;
         }
         function filters() {
-          return `<div class="filters"><label class="field">Year<select id="yearselect">${Array.from(
-            { length: 84 }, (_, i) => 2027 + i,
-          )
-            .map((y) => `<option ${yr === y ? "selected" : ""}>${y}</option>`)
-            .join(
-              "",
-            )}</select></label><label class="field">Month<select id="monthselect">${Array.from({ length: 12 }, (_, i) => `<option value="${i + 1}" ${mo === i + 1 ? "selected" : ""}>${new Date(2027, i, 1).toLocaleString("en", { month: "long" })}</option>`).join("")}</select></label></div>`;
+          return `<div class="filters"><label class="field">Year<select id="yearselect">${yearlist().map((y) => `<option ${yr === y ? "selected" : ""}>${y}</option>`).join("")}</select></label><label class="field">or type year<input type="number" id="yeartype" placeholder="e.g. 2026" style="width:110px"></label><label class="field">Month<select id="monthselect">${Array.from({ length: 12 }, (_, i) => `<option value="${i + 1}" ${mo === i + 1 ? "selected" : ""}>${new Date(2027, i, 1).toLocaleString("en", { month: "long" })}</option>`).join("")}</select></label></div>`;
         }
-        function bindfilters() {
+        function bindfilters() { if ($("#yeartype")) $("#yeartype").onchange = (e) => { const v = +e.target.value; if (v >= 1900 && v <= 9999) { yr = v; render(); } };
           if ($("#yearselect"))
             $("#yearselect").onchange = (e) => {
               yr = +e.target.value;
@@ -1046,7 +1040,7 @@ var o=[];var l=Array.isArray(e);for(f=n.s.c;f<=n.e.c;++f)s[f]=ya(f);for(var c=n.
         }
         function dashboard() {
           let t = totals();
-          return `${reminders()}${filters()}${insights()}<div class="grid section">${card("Monthly Income", t.income, "Salary cutoffs combined")}${card("Total Expenses", t.expense, "Needs + Wants")}${card("Savings Target", t.savings, "Fixed ₱5,000, not yet saved money")}${card("Money Remaining", t.remaining, "Income minus expenses")}</div><div class="rows section"><section class="card"><h2 class="title">Budget overview · ₱5,000 savings first</h2>${bars()}</section><section class="card"><h2 class="title">Yearly income & expenses</h2>${miniChart()}</section></div><section class="card section"><h2 class="title">Recent activity</h2>${recent()}</section>${state.cards.length ? cardpanel() : ""}${debtpanel()}`;
+          return `${reminders()}${filters()}${insights()}<div class="grid section">${card("Monthly Income", t.income, "Salary cutoffs combined")}${card("Total Expenses", t.expense, "Needs + Wants")}${card("Savings Target", t.savings, "Fixed ₱5,000, not yet saved money")}${card("Money Remaining", t.remaining, "Income minus expenses")}</div><div class="rows section"><section class="card"><h2 class="title">Budget overview · ₱5,000 savings first</h2>${bars()}</section><section class="card"><h2 class="title">Yearly income & expenses</h2>${miniChart()}</section></div><section class="card section"><h2 class="title">Recent activity</h2>${recent()}</section>${limitpanel()}${state.cards.length ? cardpanel() : ""}${debtpanel()}`;
         }
         let xbase = null,
           xout = null,
@@ -1169,7 +1163,7 @@ var o=[];var l=Array.isArray(e);for(f=n.s.c;f<=n.e.c;++f)s[f]=ya(f);for(var c=n.
             }
             const k = [y, m, dd, cl((x.group === "Needs" ? 6 : 22) + i)];
             sums[k] = (sums[k] || 0) + num(x.amount);
-            (descs[k] = descs[k] || []).push((x.description || x.category) + ": " + money(x.amount) + (x.paid ? " (" + x.paid + ")" : ""));
+            (descs[k] = descs[k] || []).push((x.description || x.category) + ": " + money(x.amount) + (x.paid ? " (" + x.paid + ")" : "") + (rcmap()[x.id] ? "\n  Receipts: " + rcmap()[x.id].join(", ") : ""));
           });
           for (const k in sums) {
             const [y, m, dd, col] = k.split(","),
@@ -1502,7 +1496,7 @@ for (const [y, list] of Object.entries(bySheet)) {
         }
         function apply(r) {
           rev = r.rev;
-          if (r.data) state = { debts: [], due: [], goals: [], trash: [], cards: [], banks: [], reminders: [], seed: [], ...JSON.parse(r.data), trash: [] };
+          if (r.data) state = { debts: [], due: [], goals: [], trash: [], cards: [], banks: [], reminders: [], seed: [], recurring: [], recdone: [], limits: [], ...JSON.parse(r.data), trash: [] };
           render();
         }
         function pull() {
@@ -1540,7 +1534,7 @@ for (const [y, list] of Object.entries(bySheet)) {
           for (let r = 1; sheet["A" + r]; r++) text += sheet["A" + r].v;
           const data = JSON.parse(text);
           if (!confirm("Restore this backup exactly? It will REPLACE the current records in the app.")) return;
-          state = { salary: [], expenses: [], flows: [], trips: [], medicine: [], debts: [], due: [], goals: [], ...data, trash: [], cards: [], banks: [], reminders: [], seed: [] };
+          state = { salary: [], expenses: [], flows: [], trips: [], medicine: [], debts: [], due: [], goals: [], ...data, trash: [], cards: [], banks: [], reminders: [], seed: [], recurring: [], recdone: [], limits: [] };
           if (save()) { render(); alert("Backup restored."); }
         }
         function repairImport() {
@@ -1786,7 +1780,7 @@ function aipage() {
   <button class="btn secondary small" id="aiadvice" style="margin-top:10px">Give me advice for this month</button> <button class="btn secondary small" id="aiclear" style="margin-top:10px">Clear chat</button></section>`;
 }
 function ask(q) {
-  if (!q.trim()) return; const now = instant(q); if (now) { chat.push(["You", q], ["Assistant", now]); return render(); }
+  if (!q.trim()) return; const now = navigator.onLine && cfg()?.device ? "" : instant(q); if (now) { chat.push(["You", q], ["Assistant", now]); return render(); }
   chat.push(["You", q], ["Assistant", "Thinking..."]);
   render();
   const reply = chat[chat.length - 1]; const done = (text) => { reply[1] = text; if (page === "AI Assistant") render(); };
@@ -1831,7 +1825,7 @@ function actionButtons(type, id) {
         }
         function lifetime() {
           const income = state.salary.reduce((v, x) => v + num(x.first) + num(x.second), 0);
-          const spent = (g) => sum(state.expenses.filter((x) => x.group === g && x.date >= "2027-01-01"));
+          const spent = (g) => sum(state.expenses.filter((x) => x.group === g && x.date));
           const box = (name, share, used) => {
             const left = Math.round((share - used) * 100) / 100;
             return `<div class="card account"><div class="muted">${name}</div><strong style="color:${left < 0 ? "#d92d45" : "#15935a"}">${money(left)}</strong><span class="muted">Budget ${money(share)}<br>Spent ${money(used)}</span></div>`;
@@ -1887,7 +1881,7 @@ function actionButtons(type, id) {
               })),
           );
         }
-        const q = {}, hints = { cards: "Search card", banks: "Search bank", reminders: "Search reminder", goals: "Search: goal name or date", debts: "Search: name, note, date, amount, paid or unpaid",
+        const q = {}, hints = { cards: "Search card", banks: "Search bank", reminders: "Search reminder", recurring: "Search recurring", limits: "Search limit", goals: "Search: goal name or date", debts: "Search: name, note, date, amount, paid or unpaid",
             salary: "Search: year, month or amount",
             expenses: "Search: description, category, date or amount",
             flows: "Search: description, account, date or amount",
@@ -1973,7 +1967,7 @@ function actionButtons(type, id) {
               ["Category", (x) => esc(x.category)],
               ["Group", (x) => esc(x.group)],
               ["Description", (x) => esc(x.description)],
-              ["Paid from", (x) => esc(x.paid || "Not set")],
+              ["Paid from", (x) => esc(x.paid || "Not set")], ["Receipt", (x) => rcmap()[x.id] ? `<button class="btn secondary small" data-receipt="${esc(x.id)}">View (${rcmap()[x.id].length})</button>` : "-"],
               ["Amount", (x) => money(x.amount)],
             ],
             flows: [
@@ -2004,6 +1998,8 @@ function actionButtons(type, id) {
             ["Available", (x) => money(num(x.limit) + bankbalance(x.name))],
           ];
           configs.banks = [["Bank", (x) => esc(x.name)], ["Balance", (x) => money(bankbalance(x.name))]];
+          configs.recurring = [["Name", (x) => esc(x.name)], ["Amount", (x) => money(x.amount)], ["Next / start", (x) => longdate(paydate(x.start, paidcount(x)))], ["Paid from", (x) => esc(x.paid)], ["Progress", progress]];
+          configs.limits = [["Category", (x) => esc(x.category)], ["Monthly limit", (x) => money(x.amount)], ["Spent", (x) => money(spentcat(x.category))]];
           configs.reminders = [["Date", (x) => longdate(x.date)], ["Reminder", (x) => esc(x.name)], ["Amount", (x) => money(x.amount)]];
           configs.goals = [
             ["Goal", (x) => esc(x.name)],
@@ -2075,7 +2071,7 @@ function actionButtons(type, id) {
           return `${filters()}<div class="grid section">${card("Current month income", t.income)}${card("Monthly savings target", t.savings)}${card("Remaining after expenses", t.remaining)}${card("Yearly savings allocation", yrTotal)}</div><div class="card section"><h2 class="title">How savings work</h2><p class="muted">Savings is a fixed ₱5,000 per month under your workbook budget formula. This is a target, not proof that money was transferred to a savings account. Use Cash Flow to track actual balances.</p></div>`;
         }
         function settings() {
-          return `<div class="card"><h2 class="title">Your data and backups</h2><p class="muted">Saved on this device first, then synced to your Google Drive once sync is set up. Export a JSON backup regularly.</p><div class="tools"><button class="btn" id="export">↓ Export JSON backup</button><label class="btn secondary" for="import" style="cursor:pointer">↑ Import JSON backup</label><input id="import" type="file" accept="application/json,.json" class="hide"><button class="btn danger" id="reset">Clear all data</button></div></div><div class="card section"><h2 class="title">Import Excel</h2><p class="muted">Choose your template to add its records.</p><input type="file" id="xlimport" accept=".xlsx"><p class="muted">Wrong bank balances after an old import?</p><button class="btn secondary" id="repair">Fix imported records</button></div><div class="card section"><h2 class="title">Excel backup</h2><p class="muted">Downloads your template filled with your latest records.</p><div class="tools"><button class="btn" id="xlpick">Download Excel</button><button class="btn secondary" id="restorebak">Restore automatic backup</button><button class="btn" id="syncsetup">Set up sync</button><button class="btn secondary" id="locknow">Lock now</button><button class="btn danger" id="revoke">Log out all devices</button></div></div><div class="card section"><h2 class="title">Included features</h2><p class="muted">Responsive interface · PHP currency · Salary cutoffs · ₱5,000 savings-first budget · Expense categories · Bank balances · Cash Flow transfers · Travel · Medicine · Excel import and backup · Works offline</p></div>`;
+          return `<div class="card"><h2 class="title">Your data and backups</h2><p class="muted">Saved on this device first, then synced to your Google Drive once sync is set up. Export a JSON backup regularly.</p><div class="tools"><button class="btn" id="export">↓ Export JSON backup</button><label class="btn secondary" for="import" style="cursor:pointer">↑ Import JSON backup</label><input id="import" type="file" accept="application/json,.json" class="hide"><button class="btn danger" id="reset">Clear all data</button></div></div><div class="card section"><h2 class="title">Import Excel</h2><p class="muted">Choose your template to add its records.</p><input type="file" id="xlimport" accept=".xlsx"><p class="muted">Wrong bank balances after an old import?</p><button class="btn secondary" id="repair">Fix imported records</button></div><div class="card section"><h2 class="title">Excel backup</h2><p class="muted">Downloads your template filled with your latest records.</p><div class="tools"><button class="btn" id="xlpick">Download Excel</button><button class="btn secondary" id="rczip">Download receipts (ZIP)</button><button class="btn secondary" id="restorebak">Restore automatic backup</button><button class="btn" id="syncsetup">Set up sync</button><button class="btn secondary" id="locknow">Lock now</button><button class="btn danger" id="revoke">Log out all devices</button></div></div><div class="card section"><h2 class="title">Included features</h2><p class="muted">Responsive interface · PHP currency · Salary cutoffs · ₱5,000 savings-first budget · Expense categories · Bank balances · Cash Flow transfers · Travel · Medicine · Excel import and backup · Works offline</p></div>`;
         }
         const CC = "PH:PHP US:USD JP:JPY GB:GBP CN:CNY HK:HKD TW:TWD KR:KRW SG:SGD MY:MYR TH:THB ID:IDR VN:VND BN:BND KH:KHR LA:LAK MM:MMK IN:INR PK:PKR BD:BDT LK:LKR NP:NPR BT:BTN MV:MVR AF:AFN AU:AUD NZ:NZD FJ:FJD PG:PGK SB:SBD TO:TOP VU:VUV WS:WST CA:CAD MX:MXN BR:BRL AR:ARS CL:CLP CO:COP PE:PEN UY:UYU PY:PYG BO:BOB VE:VES EC:USD GY:GYD SR:SRD GT:GTQ HN:HNL NI:NIO CR:CRC PA:PAB SV:USD BZ:BZD CU:CUP DO:DOP HT:HTG JM:JMD TT:TTD BS:BSD BB:BBD AG:XCD DM:XCD GD:XCD KN:XCD LC:XCD VC:XCD AT:EUR BE:EUR HR:EUR CY:EUR EE:EUR FI:EUR FR:EUR DE:EUR GR:EUR IE:EUR IT:EUR LV:EUR LT:EUR LU:EUR MT:EUR NL:EUR PT:EUR SK:EUR SI:EUR ES:EUR AD:EUR MC:EUR SM:EUR VA:EUR ME:EUR XK:EUR BG:EUR CH:CHF LI:CHF NO:NOK SE:SEK DK:DKK IS:ISK PL:PLN CZ:CZK HU:HUF RO:RON RS:RSD BA:BAM MK:MKD AL:ALL MD:MDL UA:UAH BY:BYN RU:RUB GE:GEL AM:AMD AZ:AZN KZ:KZT KG:KGS TJ:TJS TM:TMT UZ:UZS MN:MNT TR:TRY IL:ILS PS:ILS JO:JOD LB:LBP SY:SYP IQ:IQD IR:IRR SA:SAR AE:AED QA:QAR KW:KWD BH:BHD OM:OMR YE:YER EG:EGP LY:LYD TN:TND DZ:DZD MA:MAD MR:MRU SD:SDG SS:SSP ET:ETB ER:ERN DJ:DJF SO:SOS KE:KES UG:UGX TZ:TZS RW:RWF BI:BIF CD:CDF CG:XAF CM:XAF CF:XAF TD:XAF GA:XAF GQ:XAF NG:NGN GH:GHS CI:XOF SN:XOF ML:XOF BF:XOF NE:XOF TG:XOF BJ:XOF GW:XOF GM:GMD GN:GNF SL:SLE LR:LRD CV:CVE ST:STN AO:AOA ZM:ZMW ZW:ZWG MW:MWK MZ:MZN BW:BWP NA:NAD ZA:ZAR LS:LSL SZ:SZL MG:MGA MU:MUR SC:SCR KM:KMF KI:AUD NR:AUD TV:AUD FM:USD MH:USD PW:USD TL:USD KP:KPW".split(" ").map((x) => x.split(":"));
 const cur = () => CC.find((x) => x[0] === localStorage.getItem("v8Country")) || CC[0];
@@ -2083,7 +2079,7 @@ const symbol = () => new Intl.NumberFormat("en", { style: "currency", currency: 
 const fmtmoney = (n) => { try { return new Intl.NumberFormat("en", { style: "currency", currency: cur()[1], currencyDisplay: "narrowSymbol" }).format(Number(n || 0)); } catch (e) { return cur()[1] + " " + Number(n || 0).toFixed(2); } };
 function countrybox() {
   const rn = new Intl.DisplayNames(["en"], { type: "region" }), cn = new Intl.DisplayNames(["en"], { type: "currency" });
-  return `<div class="card section"><h2 class="title">Country and currency</h2><select id="countrypick" style="width:100%">${CC.map(([c, m]) => [rn.of(c), c, cn.of(m)]).sort((a, b) => a[0].localeCompare(b[0])).map(([n, c, m]) => `<option value="${c}" ${c === cur()[0] ? "selected" : ""}>${n} (${m})</option>`).join("")}</select><p class="muted">Changes the currency sign only. Amounts are not converted.</p></div>`;
+  return `<div class="card section"><h2 class="title">Country and currency</h2><select id="countrypick" style="width:100%">${CC.map(([c, m]) => [rn.of(c), c, cn.of(m)]).sort((a, b) => a[0].localeCompare(b[0])).map(([n, c, m]) => `<option value="${c}" ${c === cur()[0] ? "selected" : ""}>${n} (${m})</option>`).join("")}</select><p class="muted">You will be asked for the exchange rate to convert your amounts.</p></div>`;
 }
 const paylist = (val) => `<optgroup label="Cash / Debit / e-wallet">${accounts.map((a) => `<option value="${esc(a)}" ${val === a ? "selected" : ""}>${esc(a)}${a === "Cash" ? "" : " (Debit / account)"}</option>`).join("")}</optgroup><optgroup label="Credit cards">${Object.keys(cards).map((c) => `<option value="${esc(c)}" ${val === c ? "selected" : ""}>${esc(c)}</option>`).join("")}</optgroup>`;
 const ccname = (n) => (/credit card$/i.test(n.trim()) ? n.trim() : n.trim() + " Credit Card");
@@ -2103,7 +2099,25 @@ function fixcards() {
     return seen[k] ? false : (seen[k] = true);
   });
 }
-document.addEventListener("change", (e) => { if (e.target.id === "countrypick") { localStorage.setItem("v8Country", e.target.value); location.reload(); } });
+function changecurrency(code) {
+  const from = cur()[1], to = (CC.find((x) => x[0] === code) || CC[0])[1];
+  const hasData = state.salary.length || state.expenses.length || state.flows.length || state.debts.length || state.trips.length;
+  if (from !== to && hasData) {
+    const v = prompt(`Exchange rate: how many ${to} is 1 ${from}?\nAll amounts will be converted (a backup is kept).\nLeave blank to change the sign only.`, "");
+    if (v === null) return render();
+    const rate = Number(v.replace(/,/g, ""));
+    if (v.trim() && !(rate > 0)) { alert("Enter a number greater than zero."); return render(); }
+    if (rate > 0) {
+      localStorage.setItem("v12backup_" + from + "_" + Date.now(), JSON.stringify(state));
+      const fix = (o) => ["amount", "first", "second", "budget", "price", "limit", "target", "saved", "flight", "hotel", "food", "transport", "activities", "shopping", "other"].forEach((k) => { if (o[k] !== undefined && o[k] !== "") o[k] = Math.round(num(o[k]) * rate * 100) / 100; });
+      Object.values(state).forEach((list) => Array.isArray(list) && list.forEach((o) => o && typeof o === "object" && fix(o)));
+      save();
+    }
+  }
+  localStorage.setItem("v8Country", code);
+  setTimeout(() => location.reload(), 900);
+}
+document.addEventListener("change", (e) => e.target.id === "countrypick" && changecurrency(e.target.value));
 addEventListener("DOMContentLoaded", () => {
   const b = document.createElement("button");
   b.id = "burger"; b.textContent = "☰"; b.setAttribute("aria-label", "Menu");
@@ -2112,6 +2126,133 @@ addEventListener("DOMContentLoaded", () => {
   document.addEventListener("click", (e) => e.target.closest(".side [data-page]") && innerWidth <= 700 && document.body.classList.remove("menu"), true);
 });
 const BASE_ACC = accounts.slice(), BASE_CARDS = { ...cards };
+// Recurring at installment: kusang gumagawa ng expense kapag dumating ang petsa (isang beses bawat buwan).
+function paydate(start, i) {
+  const [y, m, d] = start.split("-").map(Number), t = new Date(Date.UTC(y, m - 1 + i, 1));
+  t.setUTCDate(Math.min(d, new Date(Date.UTC(t.getUTCFullYear(), t.getUTCMonth() + 1, 0)).getUTCDate()));
+  return t.toISOString().slice(0, 10);
+}
+function autorec() {
+  if (!ready) return;
+  let added = 0;
+  state.recurring.forEach((r) => {
+    if (!r.start) return;
+    for (let i = 0; i < (num(r.months) || 600); i++) {
+      const when = paydate(r.start, i), key = r.id + "|" + when.slice(0, 7);
+      if (when > date()) break;
+      if (state.recdone.includes(key)) continue;
+      state.recdone.push(key);
+      state.expenses.push({ id: uid(), date: when, group: r.group, category: r.category, description: r.name + (num(r.months) ? ` (${i + 1} of ${r.months})` : ""), amount: num(r.amount), paid: r.paid, trip: "" });
+      added++;
+    }
+  });
+  if (added) save();
+}
+const paidcount = (r) => state.recdone.filter((k) => k.startsWith(r.id + "|")).length;
+const progress = (r) => (num(r.months) ? `${paidcount(r)} of ${r.months} paid · <b>${Math.max(0, r.months - paidcount(r))} left</b><br>${money(Math.max(0, r.months - paidcount(r)) * r.amount)} to go` : "Every month");
+const spentcat = (c) => sum(state.expenses.filter((x) => x.category === c && period(x.date)));
+function limitpanel() {
+  if (!state.limits.length) return "";
+  return `<section class="card section"><h2 class="title">Category limits</h2>${state.limits.map((l) => {
+    const used = spentcat(l.category), p = l.amount ? Math.round((used / l.amount) * 100) : 0;
+    const color = p > 100 ? "#d92d45" : p >= 80 ? "#d97706" : "var(--accent)";
+    return `<div class="barrow"><div class="barhead"><strong>${esc(l.category)}</strong><span style="color:${color}">${money(used)} / ${money(l.amount)}${p > 100 ? " ⚠ Over limit" : p >= 80 ? " ⚠ Almost there" : ""}</span></div><div class="track"><div class="fill" style="width:${Math.min(100, p)}%;background:${color}"></div></div></div>`;
+  }).join("")}</section>`;
+}
+// Litrato ng resibo: pinaliliit at itinatabi sa device (IndexedDB).
+const photos = (mode, run) => new Promise((ok, bad) => {
+  const open = indexedDB.open("receipts", 1);
+  open.onupgradeneeded = () => open.result.createObjectStore("p");
+  open.onerror = () => bad(open.error);
+  open.onsuccess = () => { const q = run(open.result.transaction("p", mode).objectStore("p")); q.onsuccess = () => ok(q.result); q.onerror = () => bad(q.error); };
+});
+// Mga resibo (maraming litrato o PDF) na nakakabit sa expense, nasa device.
+const rcmap = () => JSON.parse(localStorage.getItem("v12rc") || "{}");
+async function keepReceipt(id) {
+  const files = [...(document.getElementById("receiptfile")?.files || [])];
+  if (!files.length) return;
+  try {
+    const old = (await photos("readonly", (s) => s.get(id))) || [], list = Array.isArray(old) ? old : [];
+    for (const f of files) {
+      let blob = f;
+      if (f.type.startsWith("image/")) {
+        const img = await createImageBitmap(f), k = Math.min(1, 1400 / Math.max(img.width, img.height));
+        const c = Object.assign(document.createElement("canvas"), { width: img.width * k, height: img.height * k });
+        c.getContext("2d").drawImage(img, 0, 0, c.width, c.height);
+        blob = await new Promise((r) => c.toBlob(r, "image/jpeg", 0.75));
+      }
+      list.push({ name: f.name, type: blob.type, blob });
+    }
+    await photos("readwrite", (s) => s.put(list, id));
+    localStorage.setItem("v12rc", JSON.stringify({ ...rcmap(), [id]: list.map((x) => x.name) }));
+    render();
+  } catch (e) {
+    alert("Could not save the receipt: " + e.message);
+  }
+}
+document.addEventListener("click", async (e) => {
+  const id = e.target.dataset?.receipt;
+  if (id) {
+    const list = (await photos("readonly", (s) => s.get(id))) || [];
+    const box = document.createElement("div");
+    box.style.cssText = "position:fixed;inset:0;z-index:50;background:#000e;overflow:auto;padding:16px;text-align:center;color:#fff";
+    box.innerHTML = `<button class="btn" data-closebox>Close</button>` + list.map((f) => {
+      const u = URL.createObjectURL(f.blob);
+      return `<p>${esc(f.name)}</p>` + (f.type === "application/pdf" ? `<a class="btn" href="${u}" download="${esc(f.name)}">Open / download PDF</a>` : `<img src="${u}" style="max-width:100%">`);
+    }).join("");
+    box.querySelector("[data-closebox]").onclick = () => box.remove();
+    document.body.append(box);
+  }
+  if (e.target.id === "rczip") zipchooser();
+});
+const lastUsed = (t) => { const v = localStorage.getItem("v11last_" + t); return !v ? {} : t === "expenses" ? { paid: v } : t === "flows" ? { from: v } : t === "salary" ? { bank: v } : t === "recurring" ? { paid: v } : {}; };
+// Year: puwedeng pumili sa listahan o mag-type. Buhay na petsa at oras sa dashboard.
+function yearlist() {
+  const now = new Date().getFullYear(), set = new Set([yr]);
+  for (let y = now - 10; y <= now + 10; y++) set.add(y);
+  [...state.expenses, ...state.flows, ...state.trips].forEach((x) => x.date && set.add(+x.date.slice(0, 4)));
+  state.salary.forEach((x) => set.add(+x.year));
+  return [...set].sort((a, b) => a - b);
+}
+const clocktext = () => new Date().toLocaleString("en-US", { weekday: "long", month: "long", day: "numeric", year: "numeric", hour: "numeric", minute: "2-digit", second: "2-digit" });
+const clockbox = () => `<div class="card" style="margin-bottom:14px"><strong id="clock">🕒 ${clocktext()}</strong></div>`;
+setInterval(() => { const e = document.getElementById("clock"); if (e) e.textContent = "🕒 " + clocktext(); }, 1000);
+function overall() {
+  const by = {};
+  state.expenses.forEach((x) => {
+    const y = String(x.date).slice(0, 4), r = (by[y] = by[y] || { Needs: 0, Wants: 0 });
+    r[x.group] = (r[x.group] || 0) + num(x.amount);
+  });
+  const years = Object.keys(by).sort();
+  return `<section class="card section"><h2 class="title">Overall expenses (all years) · ${money(sum(state.expenses))}</h2>${table(["Year", "Needs", "Wants", "Total"], years.map((y) => [y, money(by[y].Needs), money(by[y].Wants), money(by[y].Needs + by[y].Wants)]))}</section>`;
+}
+// ZIP ng resibo: Year / Month Year / "Wants - Mcdo (July 30, 2026).jpg"
+async function zipreceipts(year, month) {
+  const zip = new JSZip(), used = {};
+  for (const x of state.expenses) {
+    const [y, m] = String(x.date).split("-");
+    if (!rcmap()[x.id] || (year !== "all" && y !== year) || (month !== "all" && +m !== +month)) continue;
+    const mname = new Date(2000, +m - 1, 1).toLocaleString("en", { month: "long" });
+    const base = `${x.group} - ${x.description || x.category} (${longdate(x.date)})`.replace(/[\\/:*?"<>|]+/g, "-");
+    ((await photos("readonly", (s) => s.get(x.id))) || []).forEach((f) => {
+      const ext = f.type === "application/pdf" ? "pdf" : "jpg", path = `${y}/${m} ${mname} ${y}/${base}`;
+      used[path] = (used[path] || 0) + 1;
+      zip.file(`${path}${used[path] > 1 ? " " + used[path] : ""}.${ext}`, f.blob);
+    });
+  }
+  if (!Object.keys(zip.files).length) return alert("No receipts for that year and month.");
+  Object.assign(document.createElement("a"), { href: URL.createObjectURL(await zip.generateAsync({ type: "blob" })), download: `Receipts_${year}${month === "all" ? "" : "_" + month}.zip` }).click();
+}
+function zipchooser() {
+  const years = [...new Set(state.expenses.filter((x) => rcmap()[x.id]).map((x) => String(x.date).slice(0, 4)))].sort();
+  if (!years.length) return alert("No receipts yet.");
+  const box = document.createElement("div");
+  box.style.cssText = "position:fixed;inset:0;z-index:60;background:#000b;display:flex;align-items:center;justify-content:center;padding:16px";
+  box.innerHTML = `<div class="card" style="width:min(320px,100%);display:flex;flex-direction:column;gap:10px"><h2 class="title">Download receipts</h2><select id="zy"><option value="all">All years</option>${years.map((y) => `<option>${y}</option>`).join("")}</select><select id="zm"><option value="all">All months</option>${Array.from({ length: 12 }, (_, i) => `<option value="${i + 1}">${new Date(2000, i, 1).toLocaleString("en", { month: "long" })}</option>`).join("")}</select><button class="btn" id="zgo">Download ZIP</button><button class="btn secondary" id="zx">Close</button></div>`;
+  document.body.append(box);
+  box.querySelector("#zx").onclick = () => box.remove();
+  box.querySelector("#zgo").onclick = async () => { await zipreceipts(box.querySelector("#zy").value, box.querySelector("#zm").value); box.remove(); };
+}
 function lists() {
   if (!state.seed.length) {
     const used = new Set(["Cash", ...state.flows.flatMap((f) => [f.from, f.to]), ...state.expenses.map((x) => x.paid)]);
@@ -2169,11 +2310,19 @@ function calendar() {
 }
 const split_ = (i) => (typeof split === "function" ? split(i) : { need: i * 0.6, want: i * 0.2 });
 function instant(q) {
-  const t = totals();
-  if (/gastu|spend|budget|afford|natitira|wants|needs/i.test(q) && !/[0-9]{3}/.test(q)) return `This month: Needs left ${money(split_(t.income).need - t.need)}, Wants left ${money(split_(t.income).want - t.want)}.`;
-  if (/balance|pera|money|bank/i.test(q)) return accounts.map((a) => a + ": " + money(bankbalance(a))).join("\n") || "No bank added yet.";
-  if (/utang|debt|card/i.test(q)) return [...state.debts.filter((d) => owed(d) > 0).map((d) => d.name + ": " + money(owed(d))), ...Object.keys(cards).map((c) => c + ": " + money(Math.max(0, -bankbalance(c))))].join("\n") || "No debts.";
-  return "";
+  const t = totals(), plan = split_(t.income), needs = plan.need - t.need, wants = plan.want - t.want;
+  const amount = Number((q.replace(/,/g, "").match(/\d{2,}/) || [0])[0]);
+  const month = state.expenses.filter((x) => period(x.date)), by = {};
+  month.forEach((x) => (by[x.category] = (by[x.category] || 0) + num(x.amount)));
+  const top = Object.entries(by).sort((a, b) => b[1] - a[1]);
+  if (amount && /afford|kaya|pwede|bili|buy/i.test(q)) return amount <= wants ? `Yes. You have ${money(wants)} left for Wants, so ${money(amount)} fits. You would have ${money(wants - amount)} left.` : `Not within budget. Wants left is only ${money(wants)}, and this costs ${money(amount)}.`;
+  if (/utang|debt|card|due|bayad/i.test(q)) return [...state.debts.filter((d) => owed(d) > 0).map((d) => `${d.name}: ${money(owed(d))}${d.due ? ", due " + longdate(d.due) : ""}`), ...Object.keys(cards).filter((c) => cardinfo(c).now > 0).map((c) => `${c}: ${money(cardinfo(c).now)}, due ${longdate(cardinfo(c).due)}`)].join("\n") || "You have no unpaid debts or card balances.";
+  if (/balance|bank|pera|money|account/i.test(q)) return accounts.map((a) => a + ": " + money(bankbalance(a))).join("\n") || "No bank added yet.";
+  if (/ipon|saving|save|goal/i.test(q)) return `Savings target this month: ${money(plan.save ?? t.savings)}.` + state.goals.map((g) => `\n${g.name}: ${money(g.saved)} of ${money(g.target)}`).join("");
+  if (/sahod|sweldo|salary|income/i.test(q)) return `Salary recorded this month: ${money(t.income)}.`;
+  if (/malaki|biggest|top|saan|where|gastos ko/i.test(q) && top.length) return "Biggest spending this month:\n" + top.slice(0, 3).map(([c, v], i) => `${i + 1}. ${c}: ${money(v)}`).join("\n");
+  if (/gastu|spend|budget|natitira|wants|needs|left|advice|payo|tipid/i.test(q)) return `This month: Needs left ${money(needs)}, Wants left ${money(wants)}.` + (top.length ? `\nTip: your biggest spending is ${top[0][0]} (${money(top[0][1])}).` : "\nAdd your expenses so I can give better tips.");
+  return "Offline, I can answer about: budget left, can I afford an amount, balances, debts and due dates, savings, salary, and biggest spending.";
 }
 const cardspage = () => `${generic("cards", "Credit Card", "Limit, nagamit at natitira. Pindutin ang Edit para baguhin ang limit.")}<div class="section"></div>${generic("banks", "Bank", "Magdagdag ng ibang bank o e-wallet.")}`;
         function render() { lists();
@@ -2184,7 +2333,7 @@ const cardspage = () => `${generic("cards", "Credit Card", "Limit, nagamit at na
               ? "A clearer view of your financial life."
               : "Manage and review your personal finance records.";
           let out = {
-            Dashboard: dashboard, Calendar: calendar, "Cards & Banks": cardspage, "AI Assistant": aipage, Goals: () => generic("goals", "Goal", "Savings goals"), Search: searchpage,  "Lifetime Budget": lifetime, Debts: () => generic("debts", "Debt", "Money you borrowed"),
+            Dashboard: () => clockbox() + dashboard() + overall(), Calendar: calendar,  "Category Limits": () => `<div class="section">${filters()}</div>` + generic("limits", "Category Limit", "Limit kada buwan bawat category") + limitpanel(), "Cards & Banks": cardspage, "AI Assistant": aipage, Goals: () => generic("goals", "Goal", "Savings goals"), Search: searchpage,  "Lifetime Budget": lifetime, Debts: () => generic("debts", "Debt", "Money you borrowed"),
             Salary: () => generic("salary", "Salary", "Monthly salary"),
             Expenses: () => generic("expenses", "Expense", "Daily expenses"),
             Budget: budget,
@@ -2247,7 +2396,7 @@ const cardspage = () => `${generic("cards", "Credit Card", "Limit, nagamit at na
                 if (
                   obj.format !== "FinanceTrackerPro" ||
                   !obj.data ||
-                  !Object.keys(state).every((k) => k === "debts" || k === "due" || k === "goals" || k === "trash" || k === "cards" || k === "banks" || k === "reminders" || k === "seed" || Array.isArray(obj.data[k]))
+                  !Object.keys(state).every((k) => k === "debts" || k === "due" || k === "goals" || k === "trash" || k === "cards" || k === "banks" || k === "reminders" || k === "seed" || k === "recurring" || k === "recdone" || k === "limits" || Array.isArray(obj.data[k]))
                 )
                   throw Error("Incorrect backup format");
                 if (confirm("Replace all current data with this backup?")) {
@@ -2268,7 +2417,7 @@ const cardspage = () => `${generic("cards", "Credit Card", "Limit, nagamit at na
               }
             };
         }
-        const schemas = {
+        const schemas = { recurring: [["name", "Name (e.g. Converge, phone)", "text"], ["amount", "Amount every month (₱)", "number"], ["start", "First payment date", "date"], ["months", "Number of payments (0 = no end)", "number"], ["group", "Type", "group"], ["category", "Category", "category"], ["paid", "Paid from", "paid"]], limits: [["category", "Category", "limitcat"], ["amount", "Monthly limit (₱)", "number"]],
           salary: [
             ["year", "Year", "number"],
             ["month", "Month (1–12)", "number"],
@@ -2339,7 +2488,7 @@ const cardspage = () => `${generic("cards", "Credit Card", "Limit, nagamit at na
             input = `<select name="debt"><option value="">None</option>${state.debts.filter((d) => owed(d) > 0 || val === d.id).map((d) => `<option value="${esc(d.id)}" ${val === d.id ? "selected" : ""}>${esc(d.name)} (${money(owed(d))} left)</option>`).join("")}</select>`;
           else if (type === "cash")
             input = `<select name="${k}">${option(["", ...accounts], val)}</select>`;
-          else if (type === "paid")
+          else if (type === "limitcat") input = `<select name="category">${option([...new Set(cats.Needs.concat(cats.Wants))], val)}</select>`; else if (type === "paid")
             input = `<select name="paid" required><option value="">Select...</option>${paylist(val)}</select>`;
           else if (type === "trip")
             input = `<select name="trip">${option(["", ...state.trips.map((x) => x.id)], val).replace(/<option value="([^"]+)">([^<]+)<\/option>/g, (all, id, text) => all)}</select>`;
@@ -2353,7 +2502,7 @@ const cardspage = () => `${generic("cards", "Credit Card", "Limit, nagamit at na
           let x = id ? state[t].find((v) => v.id === id) : null;
           if (id && !x) return;
           let init = {
-            year: Math.max(2027, yr), month: mo, date: period(date()) ? date() : yr + "-" + String(mo).padStart(2, "0") + "-01",
+            year: yr, month: mo, date: "",
             first: 0,
             second: 0,
             amount: 0,
@@ -2361,21 +2510,20 @@ const cardspage = () => `${generic("cards", "Credit Card", "Limit, nagamit at na
             budget: 0,
             group: "Needs",
           };
-          let rec = { ...init, ...x, ...preset };
+          let rec = { ...init,  ...x, ...preset };
           $("#dialogtitle").textContent =
             (id ? "Edit " : "Add ") +
             {
               salary: "salary",
               expenses: "expense",
-              flows: "cash flow", debts: "debt", goals: "goal", cards: "credit card", banks: "bank", reminders: "reminder",
+              flows: "cash flow", debts: "debt", goals: "goal", cards: "credit card", banks: "bank", reminders: "reminder", recurring: "recurring payment", limits: "category limit",
               trips: "trip",
               medicine: "medicine",
             }[t];
           $("#formfields").innerHTML = schemas[t]
             .map(([k, l, ty]) => field(k, l, ty, rec[k]))
             .join("");
-          if (t === "expenses") {
-            let category = $("#categoryfield"),
+          if (t === "expenses" || t === "recurring") { let category = $("#categoryfield"),
               group = $("#groupfield");
             let change = () => {
               let current = category.value;
@@ -2392,8 +2540,7 @@ const cardspage = () => `${generic("cards", "Credit Card", "Limit, nagamit at na
             group.onchange = change;
             change();
           }
-          if (t === "expenses") {
-            let trip = $('[name="trip"]');
+          if (t === "expenses") $("#formfields").insertAdjacentHTML("beforeend", `<label class="field">Receipts: photos or PDF (optional)<input type="file" id="receiptfile" accept="image/*,application/pdf" multiple></label>`); if (t === "expenses") { let trip = $('[name="trip"]');
             trip.innerHTML =
               '<option value="">None</option>' +
               state.trips
@@ -2433,13 +2580,12 @@ const cardspage = () => `${generic("cards", "Credit Card", "Limit, nagamit at na
           if (
             formType === "salary" &&
             (!Number.isInteger(r.year) ||
-              r.year < 2027 ||
-              r.year > 2110 ||
+              r.year < 1900 || r.year > 9999 ||
               !Number.isInteger(r.month) ||
               r.month < 1 ||
               r.month > 12)
           ) {
-            alert("Year must be 2027–2110 and month must be 1–12");
+            alert("Year must be 1900–9999 and month must be 1–12");
             return;
           }
           if (formType === "trips" && r.back && r.back < r.date) return alert("Return date cannot be before the departure date.");
@@ -2481,6 +2627,8 @@ const cardspage = () => `${generic("cards", "Credit Card", "Limit, nagamit at na
             if (idx < 0) return;
             state[formType][idx] = { id: editing, ...r };
           } else state[formType].push({ id: uid(), ...r });
+          const last = r.paid || r.from || r.bank; if (last) localStorage.setItem("v11last_" + formType, last);
+          if (formType === "expenses") keepReceipt(editing || state.expenses.at(-1).id);
           if (save()) {
             close();
             render();
